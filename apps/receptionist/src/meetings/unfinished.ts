@@ -11,7 +11,8 @@ import type { LocalRecordings } from '../recording/local-recordings.js';
 import { detectStopRequest } from '../recording/stop-detector.js';
 import type { ReceptionistStore } from '../store/receptionist-store.js';
 import type { Store } from '../store/sqlite.js';
-import type { RunPurpose, Silenced } from './live-transcript.js';
+import type { Quiet } from './behaviour/behaviour.js';
+import { type QuietRow, quietOf, type RunPurpose, type Silenced } from './live-transcript.js';
 import { meetingSoundNote } from './sound.js';
 import type { MeetingTarget, StoredMeeting } from './store.js';
 
@@ -51,6 +52,10 @@ export interface Resumed {
   listened?: true;
   /** The people there were told that the sound is recorded (PANT-4311). */
   toldSound?: true;
+  /** It was told to be quiet, and that is not over (PANT-4524). */
+  quiet?: Quiet;
+  /** Somebody who may not tell it that was told so. */
+  sentOn?: true;
   /** A call into it was up, or had been: dialled again it takes nothing that a caller had (PANT-4256). */
   heldCall?: boolean;
 }
@@ -166,16 +171,22 @@ export async function goesOn(
     calls: ReadonlyMap<string, string>;
   },
 ): Promise<Resumed | undefined> {
-  const run = await tx.get<{
-    purpose: RunPurpose;
-    leaving: string | null;
-    silenced: Silenced | null;
-    restarts: number;
-    listened: number;
-    told_sound: number;
-  }>('select purpose, leaving, silenced, restarts, listened, told_sound from meeting_runs where meeting_id = ?', [
-    meeting.id,
-  ]);
+  const run = await tx.get<
+    {
+      purpose: RunPurpose;
+      leaving: string | null;
+      silenced: Silenced | null;
+      restarts: number;
+      listened: number;
+      told_sound: number;
+      sent_on: number;
+    } & QuietRow
+  >(
+    `select purpose, leaving, silenced, restarts, listened, told_sound, sent_on, quiet, quiet_until, quiet_by
+       from meeting_runs where meeting_id = ?`,
+    [meeting.id],
+  );
+  const quiet = quietOf(run, facts.now);
   if (
     run === undefined ||
     target === undefined ||
@@ -208,5 +219,7 @@ export async function goesOn(
     ...(run.silenced === null ? {} : { silenced: run.silenced }),
     ...(Number(run.listened) === 1 ? { listened: true as const } : {}),
     ...(Number(run.told_sound) === 1 ? { toldSound: true as const } : {}),
+    ...(quiet === undefined ? {} : { quiet }),
+    ...(Number(run.sent_on) === 1 ? { sentOn: true as const } : {}),
   };
 }

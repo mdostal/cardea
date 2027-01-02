@@ -55,6 +55,7 @@
                 "properties": {
                   "guests": {},
                   "onRoster": {},
+                  "onCaptions": {},
                   "removePerson": {},
                   "removeRecorders": {},
                   "endRoom": {},
@@ -91,6 +92,7 @@
                 "type": "object",
                 "properties": {
                   "onRoster": {},
+                  "onCaptions": {},
                   "removePerson": {},
                   "removeRecorders": {},
                   "endRoom": {},
@@ -215,6 +217,7 @@
       "scheduled_end",
       "max_minutes",
       "silent",
+      "no_show",
       "asked_to_leave",
       "asked_to_end",
       "operator",
@@ -304,6 +307,10 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 120
+      },
+      "asWritten": {
+        "type": "boolean",
+        "const": true
       }
     },
     "required": [
@@ -379,6 +386,7 @@
         "properties": {
           "guests": {},
           "onRoster": {},
+          "onCaptions": {},
           "removePerson": {},
           "removeRecorders": {},
           "endRoom": {},
@@ -415,6 +423,7 @@
         "type": "object",
         "properties": {
           "onRoster": {},
+          "onCaptions": {},
           "removePerson": {},
           "removeRecorders": {},
           "endRoom": {},
@@ -489,6 +498,7 @@
     "type": "object",
     "properties": {
       "onRoster": {},
+      "onCaptions": {},
       "removePerson": {},
       "removeRecorders": {},
       "endRoom": {},
@@ -522,6 +532,7 @@
     "properties": {
       "guests": {},
       "onRoster": {},
+      "onCaptions": {},
       "removePerson": {},
       "removeRecorders": {},
       "endRoom": {},

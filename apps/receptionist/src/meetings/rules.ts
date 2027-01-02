@@ -4,6 +4,7 @@ import type { MeetingPlatform } from '../contracts/meeting.js';
 import { type MeetingSettings, meetingsOf, type SettingsDocument } from '../settings/schema.js';
 import { dialInCountries, type JoinerKinds, joinerChoices, usableWays } from './joiners.js';
 import { phoneKeyOf } from './notes-for.js';
+import { operatorAddresses } from './operator-there.js';
 import type { PolicyInvitation, Ways } from './policy.js';
 import { wayInOf } from './policy.js';
 import type { MeetingOccurrence } from './store.js';
@@ -11,6 +12,8 @@ import { withinPolicy } from './ways.js';
 
 export interface JoinRules {
   settings: MeetingSettings;
+  /** The addresses an invitation may name the operator by (PANT-4525). */
+  operatorAddresses: readonly string[];
   /** The countries a dial-in number may be in. */
   countries: readonly string[];
   /** How many meetings its ways in by link hold at once; undefined where only the setting limits them. */
@@ -32,8 +35,15 @@ export interface JoinRules {
   wayIn(way: Pick<MeetingOccurrence, 'platform'> & MeetingOccurrence['target']): PolicyInvitation['wayIn'];
 }
 
-/** `callsAtOnce`: how many calls the phone account holds (install setting `phone_calls_at_once`), where that counts. */
-export function joinRulesOf(document: SettingsDocument, kinds: JoinerKinds, callsAtOnce?: number): JoinRules {
+/**
+ * `callsAtOnce`: how many calls the phone account holds (install setting `phone_calls_at_once`), where that counts.
+ * `account`: the Google account this install is connected to.
+ */
+export function joinRulesOf(
+  document: SettingsDocument,
+  kinds: JoinerKinds,
+  { callsAtOnce, account }: { callsAtOnce?: number | undefined; account?: string | null } = {},
+): JoinRules {
   const countries = dialInCountries(document);
   const settings = meetingsOf(document);
   const usable = new Map<MeetingPlatform | undefined, Ways>();
@@ -48,6 +58,7 @@ export function joinRulesOf(document: SettingsDocument, kinds: JoinerKinds, call
   return {
     ...(oneSeat ? { linkSeats: 1 } : {}),
     settings,
+    operatorAddresses: operatorAddresses(document, account === undefined ? [] : [account]),
     countries,
     notesByPhone: waysOf().dialIn && settings.dial_in.notes,
     notesPossible:

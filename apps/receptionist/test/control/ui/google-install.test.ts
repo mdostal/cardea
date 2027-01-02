@@ -43,10 +43,10 @@ import {
 } from './support.js';
 
 const CLIENT_ID = '1234-sentinel.apps.googleusercontent.com';
-const CLIENT_SECRET = 'GOCSPX-SENTINEL0CLIENT0SECRET0000';
+const CLIENT_SECRET = 'google-test-secret-SENTINEL0CLIENT0SECRET0000';
 const CODE = '4/SENTINEL0CODE0000000000000000000';
 const REFRESH = '1//SENTINEL0REFRESH000000000000000';
-const ACCESS = 'ya29.SENTINEL0ACCESS0000000000000000';
+const ACCESS = 'test-access-SENTINEL0ACCESS0000000000000000';
 const ACCOUNT = 'concierge@example.com';
 const MADE = 'cardea-0001@group.calendar.example.com';
 const REMOTE = 'cardea.example.test:8752';
@@ -375,8 +375,10 @@ it("reading Google Meet's transcripts is a right of its own: a no leaves the cal
   expect((await post({})).json().transcripts).toMatchObject({ read: true, auto: true });
 
   // A new secret of the same client counts for it too.
-  await post({ client_id, client_secret: 'GOCSPX-SENTINEL0OTHER0SECRET00000' });
-  expect(await stored('_install', MEET_TRANSCRIPTS, 'CLIENT_SECRET')).toBe('GOCSPX-SENTINEL0OTHER0SECRET00000');
+  await post({ client_id, client_secret: 'google-test-secret-SENTINEL0OTHER0SECRET00000' });
+  expect(await stored('_install', MEET_TRANSCRIPTS, 'CLIENT_SECRET')).toBe(
+    'google-test-secret-SENTINEL0OTHER0SECRET00000',
+  );
 
   // Taking it away alone gives nothing up at Google, because that would end the calendar's right too.
   const { removed } = (await post({ transcripts_remove: true })).json();

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import * as hostPath from 'node:path';
 import { isAbsolute, join, resolve } from 'node:path';
+import { FIRST_SERVICE_UNIT, unitFilePath, writtenByCardea, writtenHome } from '../service-manager/index.js';
 import { assertHomeSafe } from './guards.js';
 
 /** An absolute instance home that passed `assertHomeSafe`. */
@@ -67,7 +68,7 @@ function xdgDataHome(env: NodeJS.ProcessEnv): string {
 }
 
 /**
- * The home in the systemd user unit Cardea wrote, or undefined when there is none. Without it, a command
+ * The home in the user service unit Cardea wrote, or undefined when there is none. Without it, a command
  * typed in a new terminal would quietly work on another home than the running service.
  */
 function serviceHome(env: NodeJS.ProcessEnv): string | undefined {
@@ -76,12 +77,12 @@ function serviceHome(env: NodeJS.ProcessEnv): string | undefined {
   if (config === undefined) return undefined;
   let unit: string;
   try {
-    unit = readFileSync(join(config, 'systemd', 'user', 'cardea.service'), 'utf8');
+    unit = readFileSync(join(config, unitFilePath.service(FIRST_SERVICE_UNIT.replace(/\.service$/, ''))), 'utf8');
   } catch {
     return undefined;
   }
-  if (!unit.startsWith('# Written by Cardea')) return undefined;
-  const written = /^Environment=CARDEA_HOME=(\S+)$/m.exec(unit)?.[1];
+  if (!writtenByCardea(unit)) return undefined;
+  const written = writtenHome(unit);
   if (written === undefined) return undefined;
   // The unit's own syntax (where/service.ts): `%h` is the user's home and `%%` a percent sign.
   const home = written.replace(/%([h%])/g, (_, code: string) => (code === 'h' ? env.HOME || homedir() : '%'));

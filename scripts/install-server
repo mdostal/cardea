@@ -1,13 +1,28 @@
 #!/usr/bin/env bash
 # Turns an empty Debian 12 or 13 server into one that runs Cardea (PANT-2886). docs/install-server.md is the guide.
 #
-#   curl -fsSLO https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install-server
+#   curl -fsSLO https://github.com/mdostal/cardea/releases/latest/download/install-server
 #   sudo bash install-server
 #
 # It installs Cardea as a user of its own that cannot log in, started at boot by a systemd unit; Caddy with automatic
 # certificates in front of the phone company's routes and nothing else; and a firewall. The operator's page stays on
 # the server's own loopback address: an SSH tunnel brings it to your computer, or WireGuard with --wireguard-peer.
 # Every download is checked: Node and Caddy against the checksums below, Cardea against its release signature.
+#
+# What this changes on your server (it runs as root, and `sudo cardea-server uninstall` takes all of it out):
+#   - Debian packages it needs and are missing: ca-certificates, curl, tar, openssl, nftables, libpam-systemd,
+#     dbus-user-session, iproute2 (and wireguard-tools with --wireguard-peer).
+#   - Two system users that cannot log in: cardea (home /var/lib/cardea, where the program, Node and the
+#     receptionists live) and cardea-web (home /var/lib/cardea-web, for Caddy). The cardea user may run its
+#     own services while nobody is logged in (loginctl enable-linger), and Cardea runs as its user service.
+#   - Files: /usr/local/lib/cardea-server (Caddy), /usr/local/sbin/cardea-server (this script),
+#     /usr/local/bin/cardea (the command), /etc/cardea (Caddy's and the firewall's configuration).
+#   - System units, enabled at boot: cardea-web.service, cardea-firewall.service, cardea-private.socket and
+#     cardea-private.service; with WireGuard also /etc/wireguard/wg-cardea.conf and wg-quick@wg-cardea.
+#   - A firewall table of its own (nftables, "inet cardea") that lets in SSH, 80 and 443 and the WireGuard
+#     port. A server that already runs ufw or firewalld keeps its own firewall; the script then only says
+#     which ports to open.
+#   - Uninstalling keeps the receptionists and keys in /var/lib/cardea/home unless you add --delete-data.
 #
 # Safe to run again: it repairs what is missing and leaves a running Cardea alone. It puts itself in
 # /usr/local/sbin/cardea-server for later:
@@ -53,7 +68,7 @@ TOOL=/usr/local/sbin/cardea-server
 COMMAND=/usr/local/bin/cardea
 OPERATOR_PORT=8752
 PUBLIC_PORT=8753
-WG=wg-cardea
+WG='wg-cardea'
 WG_PORT=51820
 WG_NET=10.77.0
 WG_HERE=$WG_NET.1
@@ -124,7 +139,7 @@ preflight() {
 packages() {
   local need=() one
   for one in ca-certificates curl tar openssl nftables libpam-systemd dbus-user-session iproute2 "$@"; do
-    dpkg-query -W -f='${Status}' "$one" 2>/dev/null | grep -q 'install ok installed' || need+=("$one")
+    grep -q 'install ok installed' <<<"$(dpkg-query -W -f='${Status}' "$one" 2>/dev/null)" || need+=("$one")
   done
   [ ${#need[@]} -gt 0 ] || return 0
   say "installing ${need[*]}"
@@ -161,10 +176,15 @@ service_user() {
 
 node() {
   [ ! -x "$APP/node/bin/node" ] || return 0
-  local name="node-v$NODE_VERSION-linux-$node_arch.tar.gz" sum="NODE_SHA256_$node_arch"
+  local name="node-v$NODE_VERSION-linux-$node_arch.tar.gz" sum
+  case "$node_arch" in
+  x64) sum=$NODE_SHA256_x64 ;;
+  arm64) sum=$NODE_SHA256_arm64 ;;
+  *) fail "no checksum for Node on $node_arch" ;;
+  esac
   say "downloading Node $NODE_VERSION"
   curl -fsSL --retry 3 "https://nodejs.org/dist/v$NODE_VERSION/$name" -o "$work/$name" || fail 'could not download Node'
-  checked "$work/$name" sha256 "${!sum}"
+  checked "$work/$name" sha256 "$sum"
   as_cardea mkdir -p "$APP"
   rm -rf "$work/node"
   mkdir "$work/node"
@@ -178,6 +198,8 @@ verified() {
   local archive=$1 version=$2 digest key ok=0
   digest=$(sha256sum "$archive" | cut -d' ' -f1)
   printf 'cardea release %s sha256:%s\n' "$version" "$digest" >"$work/message"
+  # The .sig file is the signature in base64. It is decoded into a file that openssl reads below as data to
+  # verify against; the decoded bytes are never run.
   tr -d ' \r\n' <"$archive.sig" | base64 -d >"$work/signature" 2>/dev/null || fail "$archive.sig is not a signature"
   printf '%s\n' "$RELEASE_KEY" >"$work/trusted-1.pem"
   [ -z "$release_key" ] || cp "$release_key" "$work/trusted-2.pem"
@@ -289,12 +311,17 @@ cardea_service() {
 }
 
 web() {
-  if ! "$LIB/caddy" version 2>/dev/null | grep -qF "v$CADDY_VERSION "; then
-    local name="caddy_${CADDY_VERSION}_linux_$caddy_arch.tar.gz" sum="CADDY_SHA512_$caddy_arch"
+  if ! grep -qF "v$CADDY_VERSION " <<<"$("$LIB/caddy" version 2>/dev/null)"; then
+    local name="caddy_${CADDY_VERSION}_linux_$caddy_arch.tar.gz" sum
+    case "$caddy_arch" in
+    amd64) sum=$CADDY_SHA512_amd64 ;;
+    arm64) sum=$CADDY_SHA512_arm64 ;;
+    *) fail "no checksum for Caddy on $caddy_arch" ;;
+    esac
     say "downloading Caddy $CADDY_VERSION"
     curl -fsSL --retry 3 "https://github.com/caddyserver/caddy/releases/download/v$CADDY_VERSION/$name" -o "$work/$name" ||
       fail 'could not download Caddy'
-    checked "$work/$name" sha512 "${!sum}"
+    checked "$work/$name" sha512 "$sum"
     tar -xzf "$work/$name" -C "$work" --no-same-owner caddy
     install -m 0755 "$work/caddy" "$LIB/caddy"
     changed_web=1
@@ -407,7 +434,7 @@ ssh_ports() {
 
 firewall() {
   local ports wg=''
-  if { command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; } ||
+  if { command -v ufw >/dev/null && grep -q '^Status: active' <<<"$(ufw status 2>/dev/null)"; } ||
     systemctl is-active -q firewalld 2>/dev/null; then
     say 'this server has its own firewall (ufw or firewalld), which was left alone. Open there: 80/tcp and 443/tcp.'
     [ -z "$wireguard_peer" ] || say "and for WireGuard: $WG_PORT/udp."

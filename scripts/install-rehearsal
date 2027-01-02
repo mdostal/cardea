@@ -79,16 +79,14 @@ set -euo pipefail
 total_start="$(date +%s)"
 step_num=0
 
-run_step() {
-  local cmd="$1"
+step_begin() {
   step_num=$((step_num + 1))
-  local t0 t1 elapsed
-  t0="$(date +%s)"
-  printf '\n-- step %d: %s\n' "$step_num" "$cmd"
-  eval "$cmd"
-  t1="$(date +%s)"
-  elapsed=$((t1 - t0))
-  printf 'install-rehearsal: step %d (%s): %ss\n' "$step_num" "$cmd" "$elapsed"
+  step_t0="$(date +%s)"
+  printf '\n-- step %d: %s\n' "$step_num" "$1"
+}
+
+step_end() {
+  printf 'install-rehearsal: step %d (%s): %ss\n' "$step_num" "$1" "$(($(date +%s) - step_t0))"
 }
 SCRIPT_HEAD
 
@@ -99,7 +97,9 @@ SCRIPT_HEAD
     if [[ "$line" == "cardea() "* ]]; then
       printf '%s\n' "$line" >>"$runner_script"
     else
-      printf 'run_step %q\n' "$line" >>"$runner_script"
+      # The command is written into the script as it stands above, between two lines that time it; a
+      # command that fails ends the rehearsal.
+      printf 'step_begin %q\n{\n%s\n} || exit "$?"\nstep_end %q\n' "$line" "$line" "$line" >>"$runner_script"
     fi
   done <<<"$INSTALL_COMMANDS"
 

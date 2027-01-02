@@ -25,6 +25,7 @@ import type { HomePath, Slug } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { makeHome, onCleanup } from '../store/fixtures.js';
 import { adapterCli, envName, homeWith, readSecretsEnv, writeSecretsEnv } from '../support/adapter-home.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 
 // Not shaped like any provider's key, so the repository scan stays clean.
 const VALUE = 'placeholder-probe-value-0001';
@@ -302,7 +303,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     expect(statSync(dir).mode & 0o777).toBe(0o700);
     // Only the probe name was written and deleted: every other line is as it was.
     expect(readSecretsEnv(home)).toBe(head);
-    expect(statSync(join(home, 'secrets.env')).mode & 0o777).toBe(0o600);
+    expect(statSync(join(home, SECRETS_FILE)).mode & 0o777).toBe(0o600);
 
     // A value the receptionist already had is put back, and an install default is never touched.
     writeSecretsEnv(home, { [STUDIO_PROBE]: VALUE, [INSTALL_PROBE]: INSTALL_VALUE }, head);
@@ -360,7 +361,7 @@ describe('cardea adapters (B4.7, B4.10, B4.26)', () => {
     expect(result.code).toBe(1);
     expect(result.err).toMatch(/holds no Cardea instance; run cardea init/);
     expect(existsSync(join(home, 'instance.db'))).toBe(false);
-    expect(existsSync(join(home, 'secrets.env'))).toBe(false);
+    expect(existsSync(join(home, SECRETS_FILE))).toBe(false);
   });
 
   it('show prints what an adapter declares and never a value', async () => {

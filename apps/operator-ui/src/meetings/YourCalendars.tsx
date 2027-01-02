@@ -279,6 +279,8 @@ export function YourCalendars({
   const [read, setRead] = useState<Read<OperationOutput<'meetings.yours.list'>> | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
+  /** The meetings the operator will not be in themselves. */
+  const [away, setAway] = useState<ReadonlySet<string>>(new Set());
   const [working, setWorking] = useState(false);
   const [said, setSaid] = useState<Said>(null);
   const latest = useRef(0);
@@ -343,16 +345,20 @@ export function YourCalendars({
     }
   };
 
+  const thereOf = (row: YourMeetingRow) => (away.has(row.id) ? 'no' : 'yes');
+
   const send = (row: YourMeetingRow) =>
     run(row, async () => {
       await client.call(
         'meetings.yours.send',
-        { slug, id: row.id },
+        { slug, id: row.id, operator_there: thereOf(row) },
         {
           confirm: ask({
             title: `Send ${whom} to this meeting?`,
             detail:
-              'It goes in at the start and says its opening line. If the meeting moves or is cancelled, it follows.',
+              thereOf(row) === 'yes'
+                ? 'It goes in at the start, says its opening line and leaves the talking to you. If the meeting moves or is cancelled, it follows.'
+                : 'It goes in at the start and says its opening line. If the meeting moves or is cancelled, it follows.',
             action: `Send ${whom}`,
           }),
         },
@@ -489,6 +495,20 @@ export function YourCalendars({
                     </StatusLine>
                   ) : sendable ? (
                     <div className="meeting-actions">
+                      <label className="start-choice">
+                        <input
+                          type="checkbox"
+                          checked={!away.has(row.id)}
+                          aria-describedby={about}
+                          onChange={(event) => {
+                            const next = new Set(away);
+                            if (event.target.checked) next.delete(row.id);
+                            else next.add(row.id);
+                            setAway(next);
+                          }}
+                        />
+                        I will be there myself
+                      </label>
                       <Button aria-disabled={working} aria-describedby={about} onClick={() => void send(row)}>
                         Send {whom}
                       </Button>

@@ -462,6 +462,24 @@ describe('scripts/scan.mjs', () => {
     expect(result.status).toBe(0);
   });
 
+  it('leaves out a copy of its rule table only when it is the table byte for byte', () => {
+    const table = readFileSync(join(scriptsDir, 'scan-rules.mjs'), 'utf8');
+    // The copy the build puts into the program is left out, as the table itself is.
+    const packed = scratch('root-table-copy');
+    mkdirSync(join(packed, 'dist', 'share'), { recursive: true });
+    writeFileSync(join(packed, 'dist', 'share', 'scan-rules.mjs'), table);
+    expect(scan(tmpdir(), ['--root', packed])).toMatchObject({ status: 0, stdout: '' });
+    // The same text under another name, or other text under that name, is scanned like every file.
+    const other = scratch('root-table-other');
+    mkdirSync(join(other, 'dist', 'share'), { recursive: true });
+    writeFileSync(join(other, 'dist', 'share', 'rules-copy.mjs'), table);
+    writeFileSync(join(other, 'dist', 'share', 'scan-rules.mjs'), `${table}// one more line\n`);
+    const found = scan(tmpdir(), ['--root', other]);
+    expect(found.status).toBe(1);
+    const files = new Set(hits(found.stdout).map((hit) => hit.path));
+    expect(files).toEqual(new Set(['dist/share/rules-copy.mjs', 'dist/share/scan-rules.mjs']));
+  });
+
   it('--root scans a plain directory without git and catches hits', () => {
     const cleanDir = scratch('root-clean');
     writeFileSync(join(cleanDir, 'notes.md'), 'Hello world\n');
@@ -475,5 +493,29 @@ describe('scripts/scan.mjs', () => {
     const dirty = scan(tmpdir(), ['--root', dirtyDir]);
     expect(dirty.status).toBe(1);
     expect(hits(dirty.stdout)).toEqual([{ path: 'sub/leak.txt', line: 1, rule: 'email' }]);
+  });
+
+  it('catches raw invisible/BiDi/BOM Unicode characters while allowing escaped forms', () => {
+    const raw = [
+      `bidi override: a${'\u202e'}b`,
+      `bidi isolate: a${'\u2066'}b${'\u2069'}`,
+      `rtl mark: a${'\u200f'}b`,
+      `arabic letter mark: a${'\u061c'}b`,
+      `zero-width space: a${'\u200b'}b`,
+      `bom: ${'\ufeff'}hello`,
+    ];
+    const escaped = [
+      String.raw`const STRIPPED = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;`,
+      String.raw`const bom = '\uFEFFplaceholder';`,
+      String.raw`const zwsp = 'inter\u200Bnal';`,
+    ];
+    const dir = repo({ 'raw.ts': `${raw.join('\n')}\n`, 'escaped.ts': `${escaped.join('\n')}\n` });
+
+    const result = scan(dir);
+
+    expect(result.status).toBe(1);
+    expect(hits(result.stdout)).toEqual(
+      raw.map((_, index) => ({ path: 'raw.ts', line: index + 1, rule: 'invisible-unicode' })),
+    );
   });
 });

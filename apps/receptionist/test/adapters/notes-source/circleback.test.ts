@@ -15,6 +15,7 @@ import { openReceptionistFile } from '../../../src/store/receptionist-store.js';
 import type { Slug } from '../../../src/store/slug.js';
 import { collectAnswers } from '../../../src/wizard/setup.js';
 import { fakeLlm, notesAnswer } from '../../calls/support.js';
+import { SECRETS_FILE } from '../../support/secrets-file.js';
 import { files, setupHome } from '../../wizard/setup-support.js';
 import { IDENTITY, scriptedPrompter, testAdapter } from '../../wizard/support.js';
 
@@ -247,7 +248,7 @@ it('S7.04 wizard stores only the secret and doctor checks one list response', as
   expect(http).toHaveBeenCalledTimes(1);
   expect(findings).toContainEqual(expect.objectContaining({ adapter: 'notes_source.circleback', level: 'ok' }));
   expect(JSON.stringify([findings, prompter.shown])).not.toContain(key);
-  expect(files(h.home).filter((f) => readFileSync(join(h.home, f)).includes(key))).toEqual(['secrets.env']);
+  expect(files(h.home).filter((f) => readFileSync(join(h.home, f)).includes(key))).toEqual([SECRETS_FILE]);
   http.mockResolvedValueOnce(Response.json({ error: attack }));
   expect(await h.mechanism.doctor(h.home)).toContainEqual(
     expect.objectContaining({ level: 'fail', message: 'Unexpected Circleback meeting list format.' }),

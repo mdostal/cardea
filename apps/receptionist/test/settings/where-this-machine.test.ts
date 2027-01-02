@@ -1,17 +1,21 @@
 // S11.08 (s11-where-it-runs): "this machine" and "start at boot" write a user service, and `cardea
-// status` shows it enabled. The service manager is a fake host: no unit reaches this machine's systemd.
+// status` shows it enabled. The service manager is a fake host: no unit reaches this machine's own.
+import { isAbsolute, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createOperationContext } from '../../src/operations/context.js';
 import { operations } from '../../src/operations/index.js';
+import { lingerNote, serviceUnitCli, systemdUnit, userService } from '../../src/service-manager/index.js';
+import { SERVICE_UNIT, UNIT_FILES } from '../../src/where/service.js';
 import { fakeHost } from '../support/fake-host.js';
+import { asLine, toServiceManager } from '../support/service-words.js';
 import { plainAnswers, request } from '../wizard/setup-support.js';
 import { CLI, NODE, whereHome } from './where-harness.js';
 
-const UNIT = 'systemd/user/cardea.service';
-const QUADLET = 'containers/systemd/cardea.container';
+const UNIT = UNIT_FILES.systemd;
+const QUADLET = UNIT_FILES.podman;
 
 describe('S11.08 this machine, started at boot', () => {
-  it('writes a systemd user unit and cardea status shows it enabled', async () => {
+  it('writes a user unit and cardea status shows it enabled', async () => {
     const h = whereHome();
     const made = await h.services.initInstance(
       h.home,
@@ -24,15 +28,13 @@ describe('S11.08 this machine, started at boot', () => {
     // The unit runs this home with this Node and CLI, and carries no secret, only the home.
     const unit = h.local.files.get(UNIT) ?? '';
     expect(unit).toContain(`Environment=CARDEA_HOME=${h.home}`);
-    expect(unit).toContain(`ExecStart=${NODE} ${CLI} start`);
-    expect(unit).toContain('WantedBy=default.target');
+    expect(serviceUnitCli(unit)).toBe(CLI);
+    expect(unit).toBe(systemdUnit({ home: h.home, node: NODE, cli: CLI }));
     expect(unit).not.toMatch(/TOKEN|KEY|SECRET|PASSWORD/);
     expect(h.local.calls.map((call) => call.argv.join(' '))).toEqual(
-      expect.arrayContaining([
-        'systemctl --user daemon-reload',
-        'systemctl --user enable cardea.service',
-        'systemctl --user restart cardea.service',
-      ]),
+      expect.arrayContaining(
+        [userService.reload(), userService.enable(SERVICE_UNIT), userService.restart(SERVICE_UNIT)].map(asLine),
+      ),
     );
 
     // `cardea status` (status.get) shows it.
@@ -44,7 +46,11 @@ describe('S11.08 this machine, started at boot', () => {
     });
     const text = await h.cli(['status']);
     expect(text.out).toMatch(/service: .*"enabled":true/);
-    expect((await h.cli(['where', 'show', '--json'])).out).toContain('"enabled": true');
+    const shown = JSON.parse((await h.cli(['where', 'show', '--json'])).out) as { service: { file: string } };
+    expect(shown.service).toMatchObject({ enabled: true });
+    // It prints where this home's service file is, so no document has to guess the path.
+    expect(isAbsolute(shown.service.file)).toBe(true);
+    expect(shown.service.file.endsWith(join('systemd', 'user', 'cardea.service'))).toBe(true);
   });
 
   it('this machine stays the default: Enter installs nothing and status shows no service', async () => {
@@ -53,7 +59,8 @@ describe('S11.08 this machine, started at boot', () => {
     expect(made).toMatchObject({ ok: true });
     expect(made).not.toHaveProperty('where');
     expect(h.local.files.size).toBe(0);
-    expect(h.local.calls.filter((call) => call.argv[0] === 'systemctl' && call.argv[2] !== 'is-enabled')).toEqual([]);
+    const asked = asLine(userService.isEnabled(SERVICE_UNIT));
+    expect(h.local.calls.filter((call) => toServiceManager(call.argv) && asLine(call.argv) !== asked)).toEqual([]);
     const status = JSON.parse((await h.cli(['status', '--json'])).out);
     expect(status).not.toHaveProperty('service');
   });
@@ -88,7 +95,7 @@ describe('S11.08 this machine, started at boot', () => {
       lingering.home,
       request({ ...plainAnswers('studio'), 'where.start_at_boot': true }),
     );
-    expect(made.ok && made.where?.join('\n')).toContain('sudo loginctl enable-linger');
+    expect(made.ok && made.where?.join('\n')).toContain(lingerNote(lingering.local.where));
     expect(JSON.parse((await lingering.cli(['status', '--json'])).out).service).toMatchObject({
       enabled: true,
       starts_at_boot: false,

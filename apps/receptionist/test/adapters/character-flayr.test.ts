@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import { fakeFlayr, install, KEY } from './flayr-fake.js';
 
 it('S9.10 lists two characters by name and installs the selected one', async () => {
@@ -22,7 +23,7 @@ it('S9.10 lists two characters by name and installs the selected one', async () 
     },
     manner: { traits: ['kind'], humor: 'dry' },
   });
-  expect(readFileSync(join(h.home, 'secrets.env'), 'utf8')).toContain(KEY);
+  expect(readFileSync(join(h.home, SECRETS_FILE), 'utf8')).toContain(KEY);
   expect(JSON.stringify([result, shown, read(), await h.settings('studio'), await h.audit('studio')])).not.toContain(
     KEY,
   );

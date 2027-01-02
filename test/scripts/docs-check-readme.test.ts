@@ -72,7 +72,12 @@ describe('the README first screen', () => {
     expect(readme.startsWith('# Cardea\n')).toBe(true);
     expect(screen).toMatch(/AI receptionist/);
     expect(screen).toMatch(/It is for /);
-    expect(screen).toContain('curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash');
+    // Download, read, run: the one form given. No line pipes a download into a shell.
+    const steps = screen.indexOf(
+      'curl -fsSLO https://github.com/mdostal/cardea/releases/latest/download/install\nbash install',
+    );
+    expect(steps).toBeGreaterThan(-1);
+    expect(screen).not.toMatch(/curl[^\n|]*\|\s*(?:ba)?sh\b/);
     expect(screen).toContain('## Try it in your browser');
     expect(screen).toContain('docs/demo.md');
     // It ends before the developer part.

@@ -6,7 +6,12 @@ import { createTerminalApprovals } from '../../src/control/approvals/terminal.js
 import { createMcpServer } from '../../src/control/mcp/server.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
-import { meetingsOf, RECOMMENDED_ORDERS, type SettingsDocument } from '../../src/settings/schema.js';
+import {
+  meetingsOf,
+  RECOMMENDED_ORDERS,
+  type SettingsDocument,
+  WITH_OPERATOR_DEFAULT,
+} from '../../src/settings/schema.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { settingsHome, snapshot } from './helpers.js';
 
@@ -34,6 +39,7 @@ const DEFAULTS = {
   listen: 'conversation',
   stance: 'auto',
   answer_to_name: true,
+  with_operator: WITH_OPERATOR_DEFAULT,
   dial_in: { notes: false, allowed_countries: [], settle_seconds: 8 },
   sync_minutes: 5,
   join_before_seconds: 30,
@@ -46,6 +52,8 @@ const DEFAULTS = {
   keep_days: null,
   deaf_notice_seconds: 90,
   rejoin_seconds: 30,
+  guest_wait_minutes: null,
+  guest_alert_minutes: 5,
   ai_clients_may_join: true,
   networking: { intro_links: [], intro_post: 'ask', chat_invites: false },
   cover: { mode: 'notes', after_minutes: 5, operator_names: [] },

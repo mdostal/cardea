@@ -1,8 +1,8 @@
 // The rule table of the personal-data scan (scripts/scan.mjs).
 //
-// Every pattern is written so its own source does not match it (character
-// classes, escaped dots), because the scan is strict and has no allowlist: this
-// file is scanned like any other tracked file.
+// The patterns are written plainly, so this file names what it looks for. The
+// scan is strict and has no allowlist; it leaves out this one file by path
+// (SELF in scan.mjs), because a rule table cannot help naming its own subjects.
 //
 // Rules, as printed by the scan:
 //   email         an address whose domain is not a placeholder
@@ -14,6 +14,8 @@
 //   host-path     a path under a user home (home, var-home, Users, tilde-slash) or a
 //                 host root from the scrub's prefix table
 //   abs-path      a path under the srv or mnt root, or a Windows drive letter
+//   invisible-unicode  a literal BiDi control, zero-width format character, or BOM
+//                 (use \uXXXX escapes in source and tests instead of raw UTF-8)
 //   denylist      an entry of the external denylist (added by scan.mjs)
 //
 // File rules, judged on the tracked path alone (scan.mjs prints them as path:0):
@@ -42,12 +44,12 @@ export function isPlaceholderHost(host) {
 const ANCHOR = String.raw`(?:^|(?<=[\s'"\x60([{=:])|(?<=file:\/\/))`;
 
 const GENERIC_ROOTS = [
-  { rule: 'host-path', source: String.raw`\/[v]ar\/[h]ome\/` },
-  { rule: 'host-path', source: String.raw`\/[h]ome\/` },
-  { rule: 'host-path', source: String.raw`\/[U]sers\/` },
-  { rule: 'host-path', source: String.raw`[~]\/` },
-  { rule: 'abs-path', source: String.raw`\/[s]rv\/` },
-  { rule: 'abs-path', source: String.raw`\/[m]nt\/` },
+  { rule: 'host-path', source: '/var/home/' },
+  { rule: 'host-path', source: '/home/' },
+  { rule: 'host-path', source: '/Users/' },
+  { rule: 'host-path', source: '~/' },
+  { rule: 'abs-path', source: '/srv/' },
+  { rule: 'abs-path', source: '/mnt/' },
   { rule: 'abs-path', source: String.raw`[A-Za-z]:[\\\/](?![\\\/])` },
 ];
 
@@ -140,7 +142,7 @@ const PRIVATE_KEY = /-{5}BEGIN [A-Z ]*PRIVATE KEY-{5}/;
 // The operator token key, then `=` or `:` (an optional quote around the key), then the value up to a
 // quote or whitespace. The value counts when it is made of token characters only, is at least 16 long
 // (the real token is 43) and holds no placeholder word; `<token>`, `${TOKEN}`, `tok`, `xxxx` pass.
-const OPERATOR_TOKEN = /CARDEA_OPERATOR_TOKE[N]['"]?\s*[=:]\s*['"]?([^\s'"\x60]*)/g;
+const OPERATOR_TOKEN = /CARDEA_OPERATOR_TOKEN['"]?\s*[=:]\s*['"]?([^\s'"\x60]*)/g;
 const TOKEN_VALUE = /^[A-Za-z0-9_+/=.~-]{16,}$/;
 const PLACEHOLDER_VALUE = /placeholder|example|changeme|change-me|redacted|dummy|fake|your[_-]?token|^(.)\1*$/i;
 
@@ -148,6 +150,8 @@ const PLACEHOLDER_VALUE = /placeholder|example|changeme|change-me|redacted|dummy
 function isRealTokenValue(value) {
   return TOKEN_VALUE.test(value) && !PLACEHOLDER_VALUE.test(value);
 }
+
+const INVISIBLE_UNICODE = /[\u061C\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/;
 
 /** The fixed rules, in print order. Each `test` takes one line and says whether it hits. */
 export const RULES = [
@@ -181,6 +185,10 @@ export const RULES = [
     name,
     test: (line) => pathRules.some(({ rule, pattern }) => rule === name && pattern.test(line)),
   })),
+  {
+    name: 'invisible-unicode',
+    test: (line) => INVISIBLE_UNICODE.test(line),
+  },
 ];
 
 const DB_FILE = /\.(?:db|db-wal|db-shm|db-journal|sqlite3?)$/i;

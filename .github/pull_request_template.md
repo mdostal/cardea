@@ -17,6 +17,15 @@ Tail of `npm run verify`, run from the repository root (the last line is `VERIFY
 
 ```
 
+## Security lint
+
+<!-- The table of `npm run security:lint -- --report`, or "no change" when the counts did not move. A rise
+     in a rule means a sensitive behaviour has a new place: say which file and why. -->
+
+```text
+
+```
+
 ## Gate summary
 
 <!-- Filled by `scripts/gate-summary` or the build lane. Replace the block

@@ -7,7 +7,7 @@
 //       [--chrome <path> | --channel chrome] [--headed] [--load <workers>] [--out <results.json>]
 //       [--sheet <vowels.png>]
 //
-// --model is a character's model, or the GNM OpenXR test head made by scripts/research/gnm-openxr-head-glb.mjs.
+// --model is a character's model, or the GNM OpenXR test head made by scripts/research/gnm-openxr-head-glb.mjs (cardea-ops repository).
 // --channel chrome uses the desktop Chrome installed on the machine; --headed shows its window (and uses the
 // GPU as a meeting would). --load is how many busy threads run while the second pass draws (default: one a
 // core). The voice sings the vowels a, i, u, e and o in turn (PANT-3422) and the state cycles, so the mouth
@@ -339,7 +339,7 @@ try {
 }
 
 const row = (name: string, s: PassResult) =>
-  `| ${name} | ${s.frames} | ${s.p50.toFixed(1)} | ${s.p95.toFixed(1)} | ${s.max.toFixed(1)} | ${s.intervalP50.toFixed(1)} | ${s.intervalP95.toFixed(1)} | ${s.misses} | ${s.fallbacks}${s.permanent ? ' (stays on stills)' : ''} | ${s.analyseMs.toFixed(3)} |`;
+  `| ${name} | ${s.frames} | ${s.p50.toFixed(1)} | ${s.p95.toFixed(1)} | ${s.max.toFixed(1)} | ${s.intervalP50.toFixed(1)} | ${s.intervalP95.toFixed(1)} | ${s.misses} | ${s.fallbacks}${s.strikes > 2 ? ' (rests long)' : ''} | ${s.analyseMs.toFixed(3)} |`;
 console.log(JSON.stringify(results, null, 2));
 console.log(
   [

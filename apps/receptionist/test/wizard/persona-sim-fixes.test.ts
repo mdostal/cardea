@@ -27,8 +27,9 @@ describe('persona simulation fixes (S11.20)', () => {
       expect(install, name).not.toContain(name);
     }
     expect(install).not.toMatch(/npm ci|git clone|Node 24/);
-    // One line to paste, once, and the rest is in the browser (PANT-3452).
-    expect(install.match(/curl -fsSL/g)).toHaveLength(1);
+    // Download then run, which leaves a file to read first (PANT-4968). The one line that handed the download
+    // straight to a shell is gone (PANT-4975). Nothing else is typed: the rest is in the browser (PANT-3452).
+    expect(install.match(/curl -fsSL\S* /g)).toEqual(['curl -fsSLO ']);
     expect(install).not.toContain('--browser');
     expect(install).toContain('in your browser');
     expect(section('Install from a clone')).toContain('Open a terminal in the folder you cloned Cardea into');

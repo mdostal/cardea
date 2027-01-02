@@ -21,6 +21,10 @@ export interface VoiceFrame {
   closed: number;
   /** Stress in the voice, 0..1: louder and higher than the voice has been lately. */
   stress: number;
+  /** The lips are together, 0..1: a hum quieter than the voice around it, with nothing above it (m, b). */
+  pressed?: number;
+  /** A hiss such as s, sh or f, 0..1: the teeth nearly meet and the lips stay apart. */
+  hiss?: number;
   /** Pitch and the first two formants in Hz; 0 when not voiced. */
   f0: number;
   f1: number;
@@ -53,16 +57,23 @@ export function createVoiceAnalyser(): VoiceAnalyser {
   // Below this RMS the voice is silent; it must also have a pitch (normalized autocorrelation) above VOICING.
   const FLOOR = 0.008;
   const VOICING = 0.5;
+  // How far a hum's upper part lies below it, in decibels.
+  const HUM_FROM = 14;
   const ORDER = 12;
   const STEP = 20;
   const LOW = 200;
   const HIGH = 3200;
   let tables: { rate: number; cos: Float64Array; sin: Float64Array } | undefined;
   let window: Float64Array | undefined;
+  // A hiss swings to the other side within this long, which a vowel does not; a breath is quieter than one.
+  const HISS_SECONDS = 1 / 16_000;
+  const HISS_FLOOR = 0.015;
   let meanLogRms: number | undefined;
+  // How loud the voice has been in the last third of a second.
+  let recent = 0;
   let meanLogF0: number | undefined;
 
-  const silent = (level: number): VoiceFrame => ({
+  const silent = (level: number, hiss = 0, pressed = 0): VoiceFrame => ({
     level,
     voiced: false,
     aa: 0,
@@ -72,6 +83,8 @@ export function createVoiceAnalyser(): VoiceAnalyser {
     oh: 0,
     closed: 1,
     stress: 0,
+    pressed,
+    hiss,
     f0: 0,
     f1: 0,
     f2: 0,
@@ -81,6 +94,7 @@ export function createVoiceAnalyser(): VoiceAnalyser {
     reset() {
       meanLogRms = undefined;
       meanLogF0 = undefined;
+      recent = 0;
     },
     analyse(samples: ArrayLike<number>, sampleRate: number): VoiceFrame {
       const rate = Number.isFinite(sampleRate) && sampleRate >= 8000 ? sampleRate : 48000;
@@ -95,6 +109,7 @@ export function createVoiceAnalyser(): VoiceAnalyser {
       }
       const rms = Math.sqrt(energy / used);
       const level = Math.min(1, rms * 3.5);
+      recent = Math.max(rms, recent * 0.91);
       // The newest 10 ms decide silence, so the mouth closes as soon as the voice stops.
       const tailFrom = total - Math.round(rate * 0.01);
       let tail = 0;
@@ -103,6 +118,12 @@ export function createVoiceAnalyser(): VoiceAnalyser {
         tail += v * v;
       }
       if (rms < FLOOR || Math.sqrt(tail / (total - tailFrom)) < FLOOR) return silent(level);
+
+      const lag = Math.max(1, Math.round(rate * HISS_SECONDS));
+      let swing = 0;
+      for (let i = from + lag; i < total; i++)
+        swing += ((Number(samples[i]) || 0) - (Number(samples[i - lag]) || 0)) ** 2;
+      const hiss = rms < HISS_FLOOR ? 0 : Math.min(1, Math.max(0, (swing / Math.max(energy, 1e-12) - 0.6) / 0.5));
 
       // Down to about 11-12 kHz by averaging, which is all the first two formants need.
       const factor = Math.max(1, Math.round(rate / 11025));
@@ -118,6 +139,19 @@ export function createVoiceAnalyser(): VoiceAnalyser {
       }
       mean /= n;
       for (let i = 0; i < n; i++) x[i] = (x[i] ?? 0) - mean;
+
+      // Lips together: the sound is a hum with nothing above it, and quieter than the voice just before.
+      let low = 0;
+      let high = 0;
+      for (let i = 1; i < n; i++) {
+        // The slow part of the sound, and what is left above it (about 500 Hz between them).
+        const slow =
+          ((x[i - 2] ?? 0) + (x[i - 1] ?? 0) * 2 + (x[i] ?? 0) * 2 + (x[i + 1] ?? 0) * 2 + (x[i + 2] ?? 0)) / 8;
+        low += slow * slow;
+        high += ((x[i] ?? 0) - slow) ** 2;
+      }
+      const hum = Math.min(1, Math.max(0, (-10 * Math.log10((high + 1e-12) / (low + 1e-12)) - HUM_FROM) / 6));
+      const pressed = hum * Math.min(1, Math.max(0, (0.75 - rms / recent) / 0.15));
 
       // Voicing and pitch: the normalized autocorrelation at lags for 70-400 Hz. The shortest lag that is
       // nearly as good as the best avoids taking half the pitch.
@@ -140,7 +174,7 @@ export function createVoiceAnalyser(): VoiceAnalyser {
         scores[lag] = r;
         if (r > best) best = r;
       }
-      if (best < VOICING) return silent(level);
+      if (best < VOICING) return silent(level, hiss);
       let pitchLag = maxLag;
       for (let lag = minLag + 1; lag < maxLag; lag++) {
         const r = scores[lag] ?? 0;
@@ -222,7 +256,7 @@ export function createVoiceAnalyser(): VoiceAnalyser {
       };
       const f1 = peak(220, 1000);
       const f2 = f1 > 0 ? peak(Math.max(f1 + 200, 640), 3000) : 0;
-      if (f1 <= 0 || f2 <= 0) return silent(level);
+      if (f1 <= 0 || f2 <= 0) return silent(level, hiss, pressed);
 
       // Each shape weighs by how near its formants are, sharpened so the nearest one leads.
       const weights: Record<string, number> = {};
@@ -249,7 +283,22 @@ export function createVoiceAnalyser(): VoiceAnalyser {
       const ou = weights.ou ?? 0;
       const ee = weights.ee ?? 0;
       const oh = weights.oh ?? 0;
-      return { level, voiced: true, aa, ih, ou, ee, oh, closed: Math.max(0, 1 - open), stress, f0, f1, f2 };
+      return {
+        level,
+        voiced: true,
+        aa,
+        ih,
+        ou,
+        ee,
+        oh,
+        closed: Math.max(0, 1 - open),
+        stress,
+        pressed,
+        hiss,
+        f0,
+        f1,
+        f2,
+      };
     },
   };
 }

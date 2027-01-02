@@ -218,7 +218,7 @@ function body(lines: readonly string[], layout: ChatLayout): { text: string; sys
 
 /** Reads a saved chat. Fails with a sentence for the operator when no message is found. */
 export function parseChat(raw: string, format: ChatFormat = 'auto'): ParseChatResult {
-  const lines = raw.replace(/^﻿/, '').split(/\r\n|\r|\n/);
+  const lines = raw.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
   const layout = layoutOf(lines, format);
   if (layout === undefined) return { ok: false, reason: NOT_A_CHAT };
   const read = readers[layout];

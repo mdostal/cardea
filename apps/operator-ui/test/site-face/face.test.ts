@@ -70,6 +70,11 @@ describe('the website face', () => {
   it('under reduced motion draws one still frame per state and asks for no animation frame', () => {
     reduced = true;
     stop = startFace();
+    // At rest: the opening smile is over, so the outer bars stand level with the middle one.
+    const middles = [...face().querySelectorAll('[data-bar]')].map(
+      (bar) => Number(bar.getAttribute('y')) + Number(bar.getAttribute('height')) / 2,
+    );
+    expect(new Set(middles).size).toBe(1);
     button('speaking').click();
     expect(frames).toBe(0);
     // The still speaking frame opens the mouth beyond its rest.

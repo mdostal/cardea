@@ -28,6 +28,9 @@ export const STATES: Record<string, string> = {
   hearing_restored: 'Can hear the meeting again',
   camera_lost: 'The others cannot see its picture',
   camera_restored: 'The others can see its picture again',
+  // It hosts and no person has come yet, or the first one came (PANT-4933): a banner too.
+  waiting_for_guest: 'Waiting for the guest',
+  guest_arrived: 'The guest came',
   // The internal assistant staying in with you (s18-sit-in); stopping is a banner over the state.
   sitting_in: 'Your assistant is sitting in, listening only',
   listening_stopped: 'Your assistant stopped listening',
@@ -58,7 +61,7 @@ export const REASONS: Record<string, string> = {
   bad_target: 'the link or the number does not work',
   provider_error: 'the joining service failed',
   chrome_missing: 'no Google Chrome was found',
-  no_display: 'Chrome has no hidden display to draw on',
+  no_display: 'Chrome has no separate display to draw on',
   profile_in_use: "the receptionist's Chrome profile is open in another window",
   no_voice: 'the receptionist has no voice set',
   no_line_free: 'the phone account had no call left for it, or it would have left none for a caller',
@@ -67,6 +70,7 @@ export const REASONS: Record<string, string> = {
   scheduled_end: 'its time was over',
   max_minutes: 'it stayed as long as it may',
   silent: 'nothing was said for too long',
+  no_show: 'the guest did not come',
   asked_to_leave: 'somebody asked it to leave',
   asked_to_end: 'it was asked to end the meeting for everybody',
   operator: 'you had it leave',
@@ -253,6 +257,8 @@ export function refusal(
       return 'This device is not allowed to do that.';
     case 'rate_limited':
       return 'Too many requests from this device. Wait a moment and try again.';
+    case 'too_large':
+      return error.message || 'The company did not take all of this. It may be too large.';
     case 'network':
       return 'Cardea did not answer. Nothing is known to have changed; look again when it is back.';
     default:

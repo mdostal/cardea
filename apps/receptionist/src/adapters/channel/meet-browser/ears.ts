@@ -52,6 +52,35 @@ function alike(a: string, b: string) {
   return shared / short.length >= 0.7;
 }
 
+/** Whether a line written of a voice may give it the name of this caption: a few words are in many sentences. */
+function sameLine(caption: string, final: string) {
+  const [short = 0, long = 0] = [caption, final].map((text) => text.split(' ').length).sort((x, y) => x - y);
+  return alike(caption, final) && (short >= 5 || long <= short * 2);
+}
+
+/**
+ * Whether most of the words of `caption` are in `recognized`, in their order and close together: a few words of a
+ * long caption are not the caption, and the small words of a long talk are in every sentence.
+ */
+function wrote(recognized: string, caption: string) {
+  const wanted = caption.split(' ');
+  if (wanted.length < 3) return ` ${recognized} `.includes(` ${caption} `);
+  const all = recognized.split(' ');
+  const span = Math.ceil(wanted.length * 1.3);
+  for (let from = 0; from === 0 || from <= all.length - span; from++) {
+    // The longest run of words the two have in common, gaps allowed.
+    let row = new Array<number>(wanted.length + 1).fill(0);
+    for (const word of all.slice(from, from + span)) {
+      const next = [0];
+      for (let i = 1; i <= wanted.length; i++)
+        next[i] = word === wanted[i - 1] ? (row[i - 1] ?? 0) + 1 : Math.max(row[i] ?? 0, next[i - 1] ?? 0);
+      row = next;
+    }
+    if ((row[wanted.length] ?? 0) / wanted.length >= 0.7) return true;
+  }
+  return false;
+}
+
 /** A voice this recent is somebody speaking now, whatever the page shows. */
 const VOICE_NEAR_MS = 1000;
 /** A caption settles after the recognizer is done, by about this much at most. */
@@ -60,6 +89,8 @@ const HEARD_NEAR_MS = 3000;
 const UNHEARD_MS = 3500;
 /** The recognizer writes when somebody pauses. Even if nobody does, a caption waits no longer than this. */
 const UNHEARD_TALKING_MS = 15_000;
+/** How long before a caption its words may have been recognized. */
+const WROTE_NEAR_MS = 10_000;
 
 export function meetingEars(
   clock: JoinerClock,
@@ -85,9 +116,11 @@ export function meetingEars(
   let lastVoice = -Infinity;
   /** When somebody last talked: sound that held on, not a key or a click. */
   let lastTalk = -Infinity;
-  const finals: { name?: string; at: number; remaining: string }[] = [];
-  /** When each speaker's last utterance came from the recognizer; '' is somebody it has no name for. */
-  const recognized = new Map<string, number>();
+  const finals: { name?: string; at: number; remaining: string; whole: string }[] = [];
+  /** What the recognizer wrote lately, whole; `speaker` is whose it is, once the page or a caption told. */
+  let written: { track: number; speaker?: string; at: number; text: string; captioned: boolean }[] = [];
+  /** Who has captions, and whether the recognizer ever wrote the words of one: then it hears them. */
+  const captioned = new Map<string, boolean>();
   let waiting: { line: MeetingUtterance; since: number }[] = [];
 
   /** True when the recognizer should have written what a caption since `since` says. */
@@ -95,27 +128,82 @@ export function meetingEars(
     return now - Math.max(since, lastVoice) >= UNHEARD_MS || now - since >= UNHEARD_TALKING_MS;
   }
 
+  /** Most of the caption's own words were recognized, also when in several pieces. */
+  function recognized(line: MeetingUtterance, since: number) {
+    const text = words(line.text);
+    const near = written.filter(({ at }) => at >= since - WROTE_NEAR_MS);
+    const found = near.filter(
+      (final) =>
+        wrote(final.text, text) &&
+        // A word or two are in everybody's sentences.
+        (text.split(' ').length > 2 || final.speaker === undefined || final.speaker === line.speaker),
+    );
+    const tracks = new Set(near.map(({ track }) => track));
+    const pieces = [near, ...[...tracks].map((track) => near.filter((final) => final.track === track))];
+    if (!found.length && !pieces.some((some) => some.length > 1 && wrote(some.map((f) => f.text).join(' '), text)))
+      return false;
+    for (const final of found.length ? found : near.filter((final) => wrote(text, final.text))) {
+      final.captioned = true;
+      final.speaker ??= line.speaker;
+    }
+    return true;
+  }
+
+  /**
+   * Captions write one language: another one comes out as other words altogether. So a caption with other words is
+   * still of somebody who was heard, when the recognizer wrote a line around then that no caption has the words of.
+   * With more than one person on the captions that line may be anybody's: then only of somebody it heard before.
+   */
+  function otherWords({ speaker }: MeetingUtterance, since: number) {
+    return written.some(
+      (final) =>
+        !final.captioned &&
+        final.at >= since - HEARD_NEAR_MS &&
+        (final.speaker === undefined
+          ? captioned.size < 2 || captioned.get(speaker ?? '') === true
+          : final.speaker === speaker),
+    );
+  }
+
+  /** What was recognized of `text`, as far as a caption has it. */
+  function claim(text: string, speaker: string | undefined) {
+    const final = written.findLast(
+      (one) => !one.captioned && one.text === text && (one.speaker === undefined || one.speaker === speaker),
+    );
+    if (!final) return;
+    final.captioned = true;
+    final.speaker ??= speaker;
+  }
+
+  const hears = (speaker: string | undefined) => captioned.set(speaker ?? '', true);
+
   function covered(line: MeetingUtterance, now: number) {
     while (finals[0] && now - finals[0].at > 10000) finals.shift();
     const delta = words(line.text);
     if (!delta) return false;
-    const match = finals.findIndex(
-      ({ name, remaining }) =>
-        (!name || name === line.speaker) && (remaining === delta || remaining.startsWith(`${delta} `)),
-    );
+    const theirs = ({ name }: { name?: string }) => !name || name === line.speaker;
+    const whole = finals.findIndex((final) => theirs(final) && final.remaining === delta);
+    const match =
+      whole >= 0 ? whole : finals.findIndex((final) => theirs(final) && final.remaining.startsWith(`${delta} `));
     const final = finals[match];
     if (!final) {
       // Different recognizers may disagree on wording. Pair one variant only
       // while the same speaker's final is recent and no new speech has begun.
       const variant = finals.findIndex(
         ({ name, at, remaining }) =>
-          now - at <= 3500 && (name === line.speaker ? lastVoice <= at : !name && alike(remaining, delta)),
+          now - at <= 3500 &&
+          (name === line.speaker ? lastVoice <= at : !name && alike(remaining, delta) && wrote(remaining, delta)),
       );
-      if (variant < 0) return false;
+      const other = finals[variant];
+      if (!other) return false;
+      hears(line.speaker);
+      if (alike(other.remaining, delta)) claim(other.whole, line.speaker);
       // Without a name the caption may bring the same words in two pieces, so it stays until it is old.
-      if (finals[variant]?.name) finals.splice(variant, 1);
+      if (other.name) finals.splice(variant, 1);
       return true;
     }
+    hears(line.speaker);
+    claim(final.whole, line.speaker);
     final.name ??= line.speaker;
     final.remaining = final.remaining.slice(delta.length).trimStart();
     if (!final.remaining) finals.splice(match, 1);
@@ -137,7 +225,8 @@ export function meetingEars(
     caption = undefined;
     heard();
     finals.length = 0;
-    recognized.clear();
+    written = [];
+    captioned.clear();
     const retired = [...receivers.values()];
     receivers.clear();
     for (const receiver of retired) receiver.stream.close();
@@ -180,13 +269,15 @@ export function meetingEars(
             heard();
             const transcript = text.trim().slice(0, 4000);
             const now = clock.now();
-            finals.push({ name: current.name, at: now, remaining: words(transcript) });
-            recognized.set(current.name ?? '', now);
+            const whole = words(transcript);
+            finals.push({ name: current.name, at: now, remaining: whole, whole });
+            written = written.filter(({ at }) => now - at <= UNHEARD_TALKING_MS + WROTE_NEAR_MS);
+            written.push({ track: data.id, speaker: current.name, at: now, text: whole, captioned: false });
             if (finals.length > 32) finals.shift();
             // A caption already waiting for this exact utterance can supply
             // a missing name. Never borrow the name from an unrelated line.
             const labels = new Set(
-              waiting.filter(({ line }) => alike(words(line.text), words(transcript))).map(({ line }) => line.speaker),
+              waiting.filter(({ line }) => sameLine(words(line.text), whole)).map(({ line }) => line.speaker),
             );
             const speaker = current.name || (labels.size === 1 ? [...labels][0] : undefined);
             waiting = waiting.filter(({ line }) => !covered(line, now));
@@ -278,19 +369,29 @@ export function meetingEars(
         for (const line of lines) caption(line);
         return;
       }
+      for (const { speaker } of lines) if (!captioned.has(speaker ?? '')) captioned.set(speaker ?? '', false);
       for (const line of lines) {
         if (!covered(line, now)) waiting.push({ line, since: now });
       }
       // Meet sends no sound until somebody else is in the call. Only their caption shows there was any to hear.
       if (!waiting[0]) return;
       if (now - lastFrame >= 2500) return fallback('no_audio');
-      // Captions write one language: another one comes out as other words altogether. A speaker who was
-      // recognized around then is heard, so that caption is dropped and the recognizer kept.
-      waiting = waiting.filter(({ line, since }) => {
-        const at = Math.max(recognized.get(line.speaker ?? '') ?? -Infinity, recognized.get('') ?? -Infinity);
-        return !unheard(since, now) || at < since - HEARD_NEAR_MS;
-      });
-      if (waiting[0] && unheard(waiting[0].since, now)) fallback('stt_failed');
+      // A caption goes only when its own words were recognized, never because somebody else was (s48-all-heard).
+      const due = waiting.filter(({ since }) => unheard(since, now));
+      waiting = waiting.filter(({ since }) => !unheard(since, now));
+      const missed: typeof waiting = [];
+      for (const item of due) {
+        if (recognized(item.line, item.since)) hears(item.line.speaker);
+        else missed.push(item);
+      }
+      const lost = missed.filter(({ line, since }) => !otherWords(line, since));
+      // The recognizer wrote somebody's words around then: it works, only not for these. It stays for the others.
+      const works = lost.every(({ since }) => written.some(({ at }) => at >= since - HEARD_NEAR_MS));
+      if (!works) {
+        waiting = [...lost, ...waiting];
+        return fallback('stt_failed');
+      }
+      for (const { line } of lost) deliver(line);
     },
     close() {
       closed = true;

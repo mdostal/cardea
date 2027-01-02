@@ -20,6 +20,7 @@ import {
   unpackInstall,
 } from '../lifecycle/install-pack.js';
 import type { ChangeBy } from '../operations/types.js';
+import { startAgainWhenGone, userService } from '../service-manager/index.js';
 import { ARRIVED_KEYS, answerHere, heldNumbers, movedAway, parkInstall } from '../settings/standing.js';
 import { openSystemStore } from '../store/system-store.js';
 import type { HostShell } from './host.js';
@@ -50,9 +51,9 @@ export function createWholeInstall(deps: WholeInstallDeps) {
   const running = deps.running ?? ((home: HomePath) => runningService(home) !== undefined);
   const liveCalls = deps.liveCalls ?? askLive;
   // Each home on the machine has its own service (PANT-3662); this stops and starts only this home's.
-  const unit = async (home: HomePath, verb: string) =>
-    deps.local.run(['systemctl', '--user', verb, (await resolveServiceNames(deps.local, home)).unit]);
-  const isService = async (home: HomePath) => (await unit(home, 'is-active')).stdout.trim() === 'active';
+  const unit = async (home: HomePath, verb: 'isActive' | 'start' | 'stop' | 'restart') =>
+    deps.local.run(userService[verb]((await resolveServiceNames(deps.local, home)).unit));
+  const isService = async (home: HomePath) => (await unit(home, 'isActive')).stdout.trim() === 'active';
 
   /**
    * A small service of its own that starts Cardea again as soon as this command is gone, however it ended. It is made
@@ -61,16 +62,7 @@ export function createWholeInstall(deps: WholeInstallDeps) {
   async function startsAgain(home: HomePath): Promise<void> {
     const { unit: name } = await resolveServiceNames(deps.local, home);
     if (!/^[\w.@-]+$/.test(name)) throw new InstallMoveError(`Nothing was stopped: ${name} is not a service name.`);
-    // Written out, with no `$`: systemd would fill those in itself.
-    const wait = `while kill -0 ${process.pid} 2>/dev/null; do sleep 1; done; exec systemctl --user start ${name}`;
-    const made = await deps.local.run([
-      'systemd-run',
-      '--user',
-      '--collect',
-      '--quiet',
-      `--unit=${name.replace(/\.service$/, '')}-starts-again-${process.pid}-${Date.now()}`,
-      ...['sh', '-c', wait],
-    ]);
+    const made = await deps.local.run(startAgainWhenGone(name, process.pid, Date.now()));
     if (made.code !== 0) {
       throw new InstallMoveError(
         'Nothing was stopped: this machine cannot make sure that Cardea starts again after it.',

@@ -31,7 +31,7 @@ All steps were done in this order on 2026-12-28; use the same order for the next
 
 1. [x] Version bump merged to `dev`, `dev` merged to `main`, `v0.1.0` tagged on `main`.
 2. [x] History, open issues and pull requests scanned again, then the repository made public.
-3. [x] Signed release files published (`scripts/release-files`), checked against `SHA256SUMS`.
+3. [x] Signed release files published (`../cardea-ops/scripts/release-files`), checked against `SHA256SUMS`.
 4. [x] Built website copied to `gh-pages`, GitHub Pages turned on (branch `gh-pages`, folder `/`).
 5. [x] From computers signed in to nothing: the site and the demo opened without an error; the install line worked on an empty Ubuntu 24.04 (73 s) and the Mac app on a Mac (80 s); an older install saw the new release on GitHub. Replacing the program was proven on a real install that reads the same signed files from a folder, not yet from GitHub.
 6. [x] The maker's tools page lists it. Announcements are the founder's to post.

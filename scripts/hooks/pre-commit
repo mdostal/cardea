@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pre-commit check: refuses the commit when the staged content fails the
-# personal-data scan or holds a host path the scrub would rewrite.
+# personal-data scan, holds a sensitive behaviour outside the files listed for
+# it in scripts/security-allow.json, or holds a host path the scrub would rewrite.
 # Install with `npm run hooks:install` (sets core.hooksPath to scripts/hooks).
 # It is a convenience for the developer, not a control: `git commit --no-verify`
 # skips it, and `npm run verify` runs the full scan anyway.
@@ -11,6 +12,11 @@ cd "$(git rev-parse --show-toplevel)"
 
 if ! node "$scripts/scan.mjs" --staged; then
   echo 'pre-commit: the personal-data scan found the hits above in the staged content; commit refused.' >&2
+  exit 1
+fi
+
+if ! node "$scripts/security-lint.mjs" --staged; then
+  echo 'pre-commit: the staged lines above are a sensitive behaviour in a file that is not listed for it; see docs/contributing.md, "Security checks". Commit refused.' >&2
   exit 1
 fi
 

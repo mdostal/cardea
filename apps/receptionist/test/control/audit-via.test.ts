@@ -1590,10 +1590,6 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
       notice: null,
     },
   },
-  'meetings.joiners.sign_in': {
-    input: { slug: 'studio' },
-    output: { status: 'signed_out', checked_at: '2026-01-01T00:00:00Z' },
-  },
   'meetings.joiners.add': {
     input: { slug: 'studio', adapter: 'channel.test-meet' },
     output: {

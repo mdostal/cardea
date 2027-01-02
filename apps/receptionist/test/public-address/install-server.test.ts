@@ -1,5 +1,5 @@
 // The one-command server install (PANT-2886): what it trusts and what it puts on the internet. The install itself is
-// proven by scripts/server-rehearsal.mjs, which is opt-in.
+// proven by scripts/server-rehearsal.mjs in the cardea-ops repository, which is opt-in.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 

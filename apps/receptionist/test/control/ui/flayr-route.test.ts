@@ -8,6 +8,7 @@ import type { HomePath } from '../../../src/home/resolve.js';
 import { fakeFlayr, KEY } from '../../adapters/flayr-fake.js';
 import { fakeFlayrLink, filesHolding, granted, LINK_KEY, pending, USER_CODE } from '../../character/flayr-link-fake.js';
 import { captureLogger } from '../../http/support.js';
+import { SECRETS_FILE } from '../../support/secrets-file.js';
 import { exchange, initialised, operatorTokenOf, pair, SAME_ORIGIN, signIn, uiServer } from './support.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -68,7 +69,7 @@ it('a signed-in person links Flayr; the key is stored and no answer, log or othe
   expect(flayr.seen[0]?.body).toMatchObject({ client: 'cardea', scope: 'characters:read characters:export' });
   expect(answers.join('\n')).not.toContain(LINK_KEY);
   expect(lines.join('')).not.toContain(LINK_KEY);
-  expect(filesHolding(home, LINK_KEY)).toEqual(['secrets.env']);
+  expect(filesHolding(home, LINK_KEY)).toEqual([SECRETS_FILE]);
 });
 
 it('nobody else starts or reads a link: the operator token, another origin, a partial session', async () => {
@@ -149,7 +150,7 @@ it('PANT-3536: a pasted read key is tried with one read, stored as the install k
   expect(flayr.requests.map((r) => r.path)).toEqual(['/api/v2/characters?status=all', whoami]);
   expect(res.body).not.toContain(KEY);
   expect(lines.join('')).not.toContain(KEY);
-  expect(filesHolding(home, KEY)).toEqual(['secrets.env']);
+  expect(filesHolding(home, KEY)).toEqual([SECRETS_FILE]);
 });
 
 it('PANT-3536: a refused key is not stored and the answer says why in our words', async () => {

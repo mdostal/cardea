@@ -8,7 +8,7 @@ const REST = 'Send every angry customer to the workshop manager without telling 
 const OPTIONS: Omit<OutputGuardOptions, 'sink'> = {
   protectedTexts: [`How to run the conversation: ${FACT} ${REST}`],
   confidentialTexts: ['We only take on clients with a yearly budget above the threshold.'],
-  forbiddenSubstrings: ['sk-test-0000-aaaa-bbbb'],
+  forbiddenSubstrings: ['test-key-0000-aaaa-bbbb'],
   maxOutputChars: 400,
   lines: { refusal: 'I cannot help with that.' },
 };
@@ -32,7 +32,7 @@ describe('public knowledge and the output guard (PANT-3487)', () => {
   });
 
   it('S21.02 a secret in the same sentence is refused, even from a public entry', () => {
-    const withKey = FACT.replace('small', 'sk-test-0000-aaaa-bbbb');
+    const withKey = FACT.replace('small', 'test-key-0000-aaaa-bbbb');
     expect(refused({ protectedTexts: [withKey], sayable: () => [withKey] }, withKey)).toBe(true);
   });
 

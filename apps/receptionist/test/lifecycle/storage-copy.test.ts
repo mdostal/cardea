@@ -13,6 +13,7 @@ import { startStorageCopySchedule } from '../../src/lifecycle/storage-copy.js';
 import type { Slug } from '../../src/store/slug.js';
 
 import { openSystemStore } from '../../src/store/system-store.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 
 const temps: string[] = [];
 function tempDir(prefix: string): string {
@@ -45,7 +46,7 @@ describe('S8.32 scheduled copy to storage.folder', () => {
     const recordingsDir = join(home, 'receptionists', 'front-desk', 'recordings');
     mkdirSync(recordingsDir, { recursive: true, mode: 0o700 });
     writeFileSync(join(recordingsDir, 'call-001.wav'), new Uint8Array([82, 73, 70, 70, 1, 2, 3, 4]), { mode: 0o600 });
-    writeFileSync(join(home, 'secrets.env'), 'CARDEA_SECRET__TEST=do-not-copy\n', { mode: 0o600 });
+    writeFileSync(join(home, SECRETS_FILE), 'CARDEA_SECRET__TEST=do-not-copy\n', { mode: 0o600 });
 
     const sys = await openSystemStore(home);
     await sys.close();
@@ -67,7 +68,7 @@ describe('S8.32 scheduled copy to storage.folder', () => {
       expect(keys).toContain(`backups/${result.stamp}/front-desk/install-memory.db`);
       expect(keys.some((k) => k.endsWith('/front-desk/manifest.json'))).toBe(true);
       expect(keys).toContain('recordings/front-desk/call-001.wav');
-      expect(keys.some((k) => k.includes('secrets.env'))).toBe(false);
+      expect(keys.some((k) => k.includes(SECRETS_FILE))).toBe(false);
 
       // Verify recording bytes round-tripped intact.
       const copiedAudio = await store.get('recordings/front-desk/call-001.wav');

@@ -1,4 +1,4 @@
-import { accessSync, constants, lstatSync } from 'node:fs';
+import { accessSync, constants, lstatSync, readdirSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { allowlistedEnv } from './display.js';
@@ -32,17 +32,22 @@ export function stableChrome(home?: string): string | undefined {
 export const chromeForScope = (dir: string) => stableChrome(resolve(dir, '../../../..'));
 export const profileOf = (dir: string) => resolve(dir, 'chrome');
 
+/**
+ * True once Chrome has been started on the receptionist's own profile: the folder exists and holds something.
+ * The sign-in view makes the folder empty, and only a Chrome that ran writes into it. Cardea does not look at
+ * what Chrome keeps there.
+ */
 export function profileReady(dir: string): boolean {
   try {
     const profile = profileOf(dir);
-    return lstatSync(profile).isDirectory() && lstatSync(join(profile, 'Local State')).isFile();
+    return lstatSync(profile).isDirectory() && readdirSync(profile).length > 0;
   } catch {
     return false;
   }
 }
 
 // The operator runs this outside Cardea. No automation or microphone permissions during login. The
-// password store is the profile's own (`basic`), the same one the Chrome on the hidden display uses: that Chrome has no
+// password store is the profile's own (`basic`), the same one the Chrome on the separate display uses: that Chrome has no
 // session bus to reach a desktop keyring, and a sign-in kept in the keyring would be unreadable to it.
 export function signInCommand(dir: string): string {
   const path = profileOf(dir).replaceAll("'", "'\\''");
@@ -52,7 +57,7 @@ export function signInCommand(dir: string): string {
 export function launchOptions(dir: string, executablePath: string) {
   return {
     executablePath,
-    // Launch mode never gets a display (display.ts): the hidden display is for attach mode only, and the
+    // Launch mode never gets a display (display.ts): the separate display is for attach mode only, and the
     // desktop is never inherited. Without one, a launched Chrome does not open; launch is for tests only.
     env: allowlistedEnv(process.env),
     headless: false,
@@ -65,7 +70,6 @@ export function launchOptions(dir: string, executablePath: string) {
       '--remote-debugging-pipe',
       '--autoplay-policy=no-user-gesture-required',
       '--use-fake-ui-for-media-stream',
-      '--disable-blink-features=AutomationControlled',
       '--window-size=1280,900',
       '--lang=en-US',
     ],

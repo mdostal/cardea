@@ -368,7 +368,7 @@ describe('an update that fails or is interrupted part way', () => {
       ...target,
       async swap(version) {
         await target.swap(version);
-        throw new UpdateStepError('systemctl --user daemon-reload failed');
+        throw new UpdateStepError('reloading the unit files failed');
       },
     });
     expect(result.outcome).toBe('rolled_back');

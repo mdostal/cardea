@@ -28,6 +28,8 @@ export interface SignedParts {
 
 /** Base64(HMAC-SHA256(base64-decoded secret, the canonical POST string)), as Sinch signs webhooks. */
 export function sinchSignature(secret: string, parts: SignedParts): string {
+  // MD5 is the Content-MD5 field of Sinch's own canonical string; the provider defines it. The signature
+  // is the HMAC-SHA256 two lines down, so MD5 guards nothing here by itself.
   const md5 = parts.body.length ? createHash('md5').update(parts.body).digest('base64') : '';
   const canonical = `POST\n${md5}\n${parts.contentType}\nx-timestamp:${parts.timestamp}\n${parts.path}`;
   return createHmac('sha256', Buffer.from(secret, 'base64')).update(canonical, 'utf8').digest('base64');

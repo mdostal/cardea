@@ -30,7 +30,7 @@ export function registerSignInRoute(
   policy: OriginPolicy,
   open: (slug: string) => Promise<SignInView>,
 ) {
-  // Only one hidden Chrome at once. A lost tab or revoked session stops renewing the lease.
+  // Only one sign-in Chrome at once. A lost tab or revoked session stops renewing the lease.
   let active:
     | { owner: string; slug: string; id: string; view: Promise<SignInView>; deadline: number; idle: number }
     | undefined;

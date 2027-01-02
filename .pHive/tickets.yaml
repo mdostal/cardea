@@ -253,7 +253,7 @@ tickets:
     why: "Recorded four grill decisions and narrowed D42 in docs/deep-dive/02-decisions-and-open-questions.md; docs only."
   PANT-3167:
     kind: test
-    why: "scripts/research/ariadne-judge.e2e.ts waits for the wizard's suggested short name; research test only."
+    why: "cardea-ops:scripts/research/ariadne-judge.e2e.ts waits for the wizard's suggested short name; research test only."
   PANT-3257:
     kind: chore
     why: "Retry of PANT-2783: merged dev into PR #326 and recorded story files for tickets merged since; .pHive only."
@@ -563,7 +563,7 @@ tickets:
     why: "The GigRadar wizard help (CRM and contacts) says \"Cardea runs its server\" instead of naming MCP, so the plain-labels walk passes whichever steps it picks; no behaviour change."
   PANT-4166:
     kind: fix
-    why: "When the local model check fails, the line names the model by its plain label, never the adapter id; proved by apps/receptionist/test/adapters/llm-local.test.ts. The persona replay's stub servers close each connection and the replay logs a failed fetch to its own servers with the cause; the stub-server failure itself was not reproduced, so that part is a likely fix, not a proved one. The Mac app zip is the same whenever it is built; proved by test/scripts/mac-app.test.ts. The screening G4 test looks for the callback number, not a bare 555, and voice relay S20.10 names the step that stalls; no behaviour change in those two."
+    why: "When the local model check fails, the line names the model by its plain label, never the adapter id; proved by apps/receptionist/test/adapters/llm-local.test.ts. The persona replay's stub servers close each connection and the replay logs a failed fetch to its own servers with the cause; the stub-server failure itself was not reproduced, so that part is a likely fix, not a proved one. The Mac app zip is the same whenever it is built; proved by cardea-ops:test/scripts/mac-app.test.ts. The screening G4 test looks for the callback number, not a bare 555, and voice relay S20.10 names the step that stalls; no behaviour change in those two."
   PANT-4295:
     kind: fix
     why: "Every incoming call that was not put through leaves one message with the caller's own words, whoever ended it, turn by turn and on live speech; words said after recording stopped are left out. Hearing a goodbye never hangs up: the call ends after about 5 seconds of quiet, and any other word goes on with it. Proved by apps/receptionist/test/channels/left-behind.test.ts, test/channels/goodbye.test.ts, test/channels/wrong-guess.test.ts and test/screening/simple-rules.test.ts; not proven live."
@@ -581,7 +581,7 @@ tickets:
     why: "The epic of s43 (the right path for each call): so far a plan only; each behaviour has a story and a ticket of its own. The plan of s44 came with it."
   PANT-4297:
     kind: test
-    why: "scripts/load-test.mjs measures how many installs, calls and meetings a small device carries, with stand-in callers beside an install that is only read; it changes nothing in the service. Its limits, the stop on a live call, the clearing after a kill -9 and the sums are proved by test/scripts/load-test.test.ts. Not run on a Raspberry Pi yet: not proven live."
+    why: "cardea-ops:scripts/load-test.mjs measures how many installs, calls and meetings a small device carries, with stand-in callers beside an install that is only read; it changes nothing in the service. Its limits, the stop on a live call, the clearing after a kill -9 and the sums are proved by cardea-ops:test/scripts/load-test.test.ts. Not run on a Raspberry Pi yet: not proven live."
   PANT-4269:
     kind: decision
     why: "The epic of s46 (read the conversation before every message): so far a plan only; each behaviour has a story and a ticket of its own."
@@ -624,9 +624,21 @@ tickets:
   PANT-4659:
     kind: fix
     why: "Tests only: the site, rerun and signed-release tests pass on a Mac and under CI=1; no behaviour of Cardea."
+  PANT-3636:
+    kind: epic
+    why: "Epic ticket for one page with every company; its work is in the stories of cardea-s51-one-cardea."
   PANT-4802:
     kind: fix
     why: "A refused answer in a meeting is asked for again and three no longer end it; no repeated question for a number. Proved by packages/conversation/test/loop/reword-refused.test.ts and apps/receptionist/test/meetings/behaviour.turns.test.ts."
   PANT-4807:
     kind: fix
     why: "The operator's own referral terms may be said; the check against agreeing took them for a yes. Proved by packages/conversation/test/safety/agreement.test.ts and apps/receptionist/test/safety/factories.test.ts."
+  PANT-4968:
+    kind: fix
+    why: "Security cleanup for 0.1.2 (D257 to D260): no stored or typed Google password, pinned and checked Chrome package, a security lint, one service-manager module, ops tooling moved to the cardea-ops repository. Proved by apps/receptionist/test/adapters/meet-browser-account.test.ts, apps/receptionist/test/core/meeting-doctor.test.ts, test/scripts/security-lint.test.ts and apps/receptionist/test/service-manager/commands.test.ts."
+  PANT-4933:
+    kind: fix
+    why: "A hosting assistant waits for a late guest instead of leaving after five quiet minutes, alerts the owner once and leaves with the reason no_show. Proved by apps/receptionist/test/meetings/runner.guest-wait.test.ts and apps/receptionist/test/meetings/behaviour.leave-rules.test.ts."
+  PANT-4975:
+    kind: fix
+    why: "0.1.3 (D262 to D267): a check with no allow list over the files a download archive holds; the installers and the test server image move to the cardea-ops repository and are published as release files; the changing link leaves core. Proved by test/scripts/gate-rules.test.ts and test/scripts/release-archive.test.ts."

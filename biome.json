@@ -29,9 +29,103 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "security": {
+        "noGlobalEval": "error",
+        "noDangerouslySetInnerHtml": "error",
+        "noDangerouslySetInnerHtmlWithChildren": "error",
+        "noBlankTarget": "error",
+        "noScriptUrl": "error",
+        "useIframeSandbox": "error"
+      },
+      "nursery": {
+        "noImpliedEval": "error",
+        "noUnsafeSqliteInterpolation": "error"
+      },
+      "style": {
+        "useNodejsImportProtocol": "error",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "node:child_process": "Starting another program is limited to the files listed under \"overrides\" in biome.json. Use an existing helper, or add the file there and say in the pull request what it starts and why (docs/contributing.md, \"Security checks\").",
+              "child_process": "Starting another program is limited to the files listed under \"overrides\" in biome.json. Use an existing helper, or add the file there and say in the pull request what it starts and why (docs/contributing.md, \"Security checks\")."
+            }
+          }
+        }
+      }
     }
   },
+  "overrides": [
+    {
+      "includes": [
+        "apps/receptionist/src/adapters/channel/meet-browser/attach.ts",
+        "apps/receptionist/src/adapters/channel/meet-browser/display.ts",
+        "apps/receptionist/src/adapters/channel/meet-browser/install.ts",
+        "apps/receptionist/src/adapters/channel/phone-sip/bridge.ts",
+        "apps/receptionist/src/adapters/memory/mcp/client.ts",
+        "apps/receptionist/src/adapters/storage/restic.ts",
+        "apps/receptionist/src/adapters/voice-runtime/livekit/supervisor.ts",
+        "apps/receptionist/src/approval-channel/portunus-verifier.ts",
+        "apps/receptionist/src/cli/restart.ts",
+        "apps/receptionist/src/core/doctor.ts",
+        "apps/receptionist/src/home/access.ts",
+        "apps/receptionist/src/meetings/capture/sources.ts",
+        "apps/receptionist/src/operations/interactive/flayr-link.ts",
+        "apps/receptionist/src/operations/interactive/live-meeting.ts",
+        "apps/receptionist/src/operator-address/tailscale.ts",
+        "apps/receptionist/src/process/tree.ts",
+        "apps/receptionist/src/tunnel/cloudflared.ts",
+        "apps/receptionist/src/where/bootstrap.ts",
+        "apps/receptionist/src/where/host.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/receptionist/scripts/research/face-recorder.ts",
+        "apps/receptionist/scripts/research/model-study/realtime.ts",
+        "apps/receptionist/scripts/research/model-study/speech.ts",
+        "scripts/acceptance-recovery.mjs",
+        "scripts/acceptance-restore-drill.mjs",
+        "scripts/audit-check.mjs",
+        "scripts/build.mjs",
+        "scripts/live-checks.mjs",
+        "scripts/live/meet-e2e.mjs",
+        "scripts/release-sign.mjs",
+        "scripts/scan.mjs",
+        "scripts/scrub-host-paths.mjs",
+        "scripts/security-lint.mjs",
+        "scripts/smoke.mjs",
+        "scripts/story-status.mjs",
+        "scripts/test-display-chrome.mjs",
+        "scripts/test-rerun-crashed.mjs"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["test/**", "apps/*/test/**", "packages/*/test/**", "apps/operator-ui/e2e/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "single"

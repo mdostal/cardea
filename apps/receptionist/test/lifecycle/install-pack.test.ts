@@ -11,11 +11,14 @@ import { secretHeld } from '../../src/core/adapters.js';
 import { receptionistStatus } from '../../src/core/status.js';
 import type { HomePath } from '../../src/home/resolve.js';
 import { LOCAL_SETTING, registryTables, STAYS } from '../../src/lifecycle/install-pack.js';
+import { userService } from '../../src/service-manager/index.js';
 import { heldNumbers, movedAway, numbersRefusal } from '../../src/settings/standing.js';
 import { openSystemStore } from '../../src/store/system-store.js';
+import { SERVICE_UNIT, UNIT_FILES } from '../../src/where/service.js';
 import { createWholeInstall } from '../../src/where/whole-install.js';
 import { whereHome } from '../settings/where-harness.js';
 import { fakeHost } from '../support/fake-host.js';
+import { asLine, makesStartAgainHelper } from '../support/service-words.js';
 import { testHomeRoot } from '../support/test-home.js';
 import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
 
@@ -187,7 +190,7 @@ describe('PANT-2886 moving a whole install', () => {
   it('does not pack while calls are live, and goes on answering when packing fails', async () => {
     const h = await furnished();
     const local = fakeHost();
-    local.files.set('systemd/user/cardea.service', '');
+    local.files.set(UNIT_FILES.systemd, '');
     local.active.add('cardea.service');
     const busy = createWholeInstall({ local, running: () => true, liveCalls: async () => 2 });
     await expect(busy.pack(h.home, { to: '/unused', keep: false }, BY)).rejects.toThrow('2 calls are live');
@@ -202,7 +205,7 @@ describe('PANT-2886 moving a whole install', () => {
   describe('PANT-4262 packing never leaves Cardea stopped', () => {
     const serving = () => {
       const local = fakeHost();
-      local.files.set('systemd/user/cardea.service', '');
+      local.files.set(UNIT_FILES.systemd, '');
       local.active.add('cardea.service');
       return { local, running: () => local.active.has('cardea.service') };
     };
@@ -214,13 +217,13 @@ describe('PANT-2886 moving a whole install', () => {
       const whole = createWholeInstall({ local, running, liveCalls: async () => 0 });
       const { folder } = await whole.pack(h.home, { to: join(testHomeRoot(), 'move'), keep: false }, BY);
       const ran = lines(local);
-      const helper = ran.findIndex((line) => line.startsWith('systemd-run --user'));
-      const stop = ran.indexOf('systemctl --user stop cardea.service');
+      const helper = ran.findIndex((line) => makesStartAgainHelper(line));
+      const stop = ran.indexOf(asLine(userService.stop(SERVICE_UNIT)));
       expect(helper).toBeGreaterThan(-1);
       expect(helper).toBeLessThan(stop);
       expect(ran[helper]).toContain(`kill -0 ${process.pid} `);
-      expect(ran[helper]).toMatch(/exec systemctl --user start cardea\.service$/);
-      expect(ran.lastIndexOf('systemctl --user start cardea.service')).toBeGreaterThan(stop);
+      expect(ran[helper]?.endsWith(`exec ${asLine(userService.start(SERVICE_UNIT))}`)).toBe(true);
+      expect(ran.lastIndexOf(asLine(userService.start(SERVICE_UNIT)))).toBeGreaterThan(stop);
       expect(movedAway((await facts(h.home)).settings)).toBeDefined();
       const server = elsewhere('moved');
       expect((await server.whole.unpack(server.home, { from: folder }, BY)).answers).toBe(true);
@@ -232,11 +235,11 @@ describe('PANT-2886 moving a whole install', () => {
       const { local, running } = serving();
       const run = local.run;
       local.run = async (argv, opts) =>
-        argv[0] === 'systemd-run' ? { code: 1, stdout: '', stderr: 'no' } : run(argv, opts);
+        makesStartAgainHelper(argv) ? { code: 1, stdout: '', stderr: 'no' } : run(argv, opts);
       const whole = createWholeInstall({ local, running, liveCalls: async () => 0 });
       const move = whole.pack(h.home, { to: join(testHomeRoot(), 'move'), keep: false }, BY);
       await expect(move).rejects.toThrow('Nothing was stopped');
-      expect(lines(local)).not.toContain('systemctl --user stop cardea.service');
+      expect(lines(local)).not.toContain(asLine(userService.stop(SERVICE_UNIT)));
       expect(movedAway((await facts(h.home)).settings)).toBeUndefined();
     });
 
@@ -246,7 +249,7 @@ describe('PANT-2886 moving a whole install', () => {
       const whole = createWholeInstall({ local, running, liveCalls: async () => 1 });
       const { folder } = await whole.pack(h.home, { to: join(testHomeRoot(), 'copy'), keep: true }, BY);
       expect(existsSync(join(folder, 'install.json'))).toBe(true);
-      expect(lines(local).filter((line) => /systemd-run|stop|start/.test(line))).toEqual([]);
+      expect(lines(local).filter((line) => makesStartAgainHelper(line) || /stop|start/.test(line))).toEqual([]);
     });
   });
 });

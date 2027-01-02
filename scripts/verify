@@ -80,12 +80,25 @@ npm run test:verify
 step test-latency
 npm run test:latency
 
-# The real-Chrome Meet test on Cardea's hidden display (PANT-3218): after the desktop boundary test passes,
+# The real-Chrome Meet test on Cardea's separate display (PANT-3218): after the desktop boundary test passes,
 # with one worker. Skipped (77) with the reason where there is no browser or no display program.
-check hidden-chrome optional npm run test:hidden-chrome
+check display-chrome optional npm run test:display-chrome
 
 step scan
 npm run scan
+
+# The security lint (scripts/security-lint.mjs): each sensitive behaviour stays in the files listed for it in
+# scripts/security-allow.json, each with a reason and a review date. A hit in any other file fails this step,
+# and so does an entry that is out of date or no longer needed. `npm run security:lint -- --report` prints
+# the counts without judging.
+step security-lint
+npm run security:lint
+
+# The archive check (scripts/security-lint.mjs --archive): the six gate rules over exactly the files
+# `git archive` exports, which is what a person downloads, with no allow list. For now it reports and does
+# not judge (D262): it judges once the deployment layer has left the archive.
+step security-archive
+npm run security:archive -- --report
 
 step docs-check
 npm run docs-check
@@ -130,6 +143,10 @@ check container-check "$container" npm run container:check
 
 step audit-check
 npm run audit:check
+
+# The lockfile check, and shellcheck, hadolint, gitleaks and semgrep where they are installed. A missing tool
+# is reported as skipped; CARDEA_REQUIRE_SECURITY_TOOLS=1 makes that a failure.
+check audit-security optional npm run audit:security
 
 step release-dry-run
 npm run release:dry-run

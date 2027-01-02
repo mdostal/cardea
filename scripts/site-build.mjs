@@ -23,7 +23,11 @@ import { checkClaims, loadLedger, NOT_PROVEN, REQUIRED_CHECK_IDS } from './live-
 const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 export const REPO_URL = 'https://github.com/mdostal/cardea';
-export const INSTALL_LINE = 'curl -fsSL https://raw.githubusercontent.com/mdostal/cardea/main/scripts/install | bash';
+/** Download the installer of the newest release to a file, then run it: the one form the page and the README give. */
+export const INSTALL_STEPS = [
+  'curl -fsSLO https://github.com/mdostal/cardea/releases/latest/download/install',
+  'bash install',
+].join('\n');
 
 /** The page's content policy. Nothing from another host, no inline script or style, no form, no fetch. */
 export const PAGE_CSP =
@@ -226,7 +230,7 @@ export function buildSite({
     .replaceAll('{{REPO}}', REPO_URL)
     .replaceAll('{{MAC_DOWNLOAD}}', macDownload(version))
     .replaceAll('{{MAC_FILE}}', version ? `Install-Cardea-${escapeHtml(version)}.zip` : 'the newest release')
-    .replaceAll('{{INSTALL_LINE}}', escapeHtml(INSTALL_LINE))
+    .replaceAll('{{INSTALL_STEPS}}', escapeHtml(INSTALL_STEPS))
     .replace('<!-- costs -->', renderCosts())
     .replace('<!-- proven -->', renderProven(ledger));
   const left = /\{\{[A-Z_]+\}\}|<!-- (costs|proven) -->/.exec(page);

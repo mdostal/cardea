@@ -1,0 +1,27 @@
+id: s51-page-knows-its-company
+epic: cardea-s51-one-cardea
+title: The page belongs to the company in its address
+status: done
+ticket: PANT-4907
+complexity: medium
+methodology: bdd
+depends_on: []
+description: The operator page also runs under /ui/c/<tag>/. There every call, socket, stored choice, lock and window belongs to that company. Under /ui/ nothing changes.
+acceptance_criteria:
+- Given the page at /ui/c/<tag>/..., then every call goes to /ui/c/<tag>/api/v1/..., the health question to /ui/c/<tag>/health and both sockets to that path; a test finds any address written from the root.
+- Given two companies at one address with a receptionist of the same short name, then no stored choice, set-up text, put-away card, tab lock or pop-out window of one is seen by the other; theme, shortcuts, tone and install card stay shared.
+- Given the page at /ui/c/<tag>/, then no service worker is registered, notifications are not offered, and one sentence says that they come from the company's own app.
+- Given the page at /ui/ or at the root, then addresses, stored names, worker, push and manifest are the ones of today, byte for byte.
+context:
+  notes: 'apps/operator-ui/src: main.tsx, api/{client,events,person,session,shared-stream}.ts, app/{reachability,service-worker,scope,Shell,App}.ts*, talk/{voice,dictation}.ts, setup/first/*, screens/{NextSteps,Home,Devices,JoinerSignIn}.tsx'
+cross_cutting:
+- concern: generic-core
+  action: No real name, number, address, company or folder of a real computer.
+- concern: operation-parity
+  action: 'Door commands act outside every install: written exclusions for API and MCP (D27, D255).'
+- concern: documentation
+  action: docs/one-page-for-all-companies.md, docs/operator-ui.md and the changelog.
+proof:
+- apps/operator-ui/test/build/one-company.test.ts
+- apps/operator-ui/test/app/one-company.test.tsx
+- apps/operator-ui/e2e/one-page.e2e.ts

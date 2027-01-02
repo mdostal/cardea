@@ -15,6 +15,7 @@ import { openSystemStore } from '../../src/store/system-store.js';
 import { planSetup } from '../../src/wizard/apply.js';
 import { collectAnswers } from '../../src/wizard/setup.js';
 import { envName } from '../support/adapter-home.js';
+import { SECRETS_FILE } from '../support/secrets-file.js';
 import {
   ACCOUNT_KEY,
   alphaAnswers,
@@ -132,7 +133,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
     expect(env).toContain(`${envName('studio/numbers.alpha/SIGNING_KEY')}=${TYPED_OPTIONAL}`);
     expect(env).toContain(`${envName('personal/numbers.alpha/ACCOUNT_KEY')}=${HANDED}`);
     expect(env.filter((line) => line.startsWith('CARDEA_SECRET__'))).toHaveLength(3);
-    expect(lstatSync(join(h.home, 'secrets.env')).mode & 0o777).toBe(0o600);
+    expect(lstatSync(join(h.home, SECRETS_FILE)).mode & 0o777).toBe(0o600);
     const runtime = h.mechanism.open(h.home);
     try {
       const secrets = runtime.access.secretsFor('studio', NUMBERS_ALPHA);
@@ -166,13 +167,13 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
           join('receptionists', 'studio', 'cardea.db-shm'),
         ]),
       );
-      for (const sentinel of SENTINELS) expect(holders(h.home, sentinel), sentinel).toEqual(['secrets.env']);
+      for (const sentinel of SENTINELS) expect(holders(h.home, sentinel), sentinel).toEqual([SECRETS_FILE]);
     } finally {
       await stores.closeAll();
       await registry.close();
     }
     // And again with the journals folded back into the databases.
-    for (const sentinel of SENTINELS) expect(holders(h.home, sentinel), sentinel).toEqual(['secrets.env']);
+    for (const sentinel of SENTINELS) expect(holders(h.home, sentinel), sentinel).toEqual([SECRETS_FILE]);
 
     // stdout, stderr, the logs, what the prompt showed, the audit rows and the results.
     const audits = JSON.stringify([await h.audit('studio'), await h.audit('personal'), await h.systemAudit()]);
@@ -224,7 +225,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
       request(alphaAnswers('personal'), typed ? { [ACCOUNT_KEY]: typed } : {}),
     );
     expect(add.ok).toBe(true);
-    expect(holders(h.home, TYPED)).toEqual(['secrets.env']);
+    expect(holders(h.home, TYPED)).toEqual([SECRETS_FILE]);
     expect(JSON.stringify(add)).not.toContain(TYPED);
   });
 
@@ -409,7 +410,7 @@ describe('R0.16 wizard: apply', { timeout: 120_000 }, () => {
     const envAfter = secretsEnv(h.home).split('\n');
     expect(envAfter).toEqual(expect.arrayContaining(envBefore));
     expect(envAfter).toContain(`${envName('studio/memory.other/ACCESS_KEY')}=${TYPED}`);
-    expect(holders(h.home, TYPED)).toEqual(['secrets.env']);
+    expect(holders(h.home, TYPED)).toEqual([SECRETS_FILE]);
     expect(run.out).not.toContain(TYPED);
 
     // Audited: one adapter change, who made it, through which surface and how it was confirmed.

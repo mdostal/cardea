@@ -15,7 +15,6 @@ import {
   reject,
 } from '../../operations/ops/meeting-contacts.js';
 import {
-  joinerSignIn,
   joinerStatus,
   meetingsAdmitOperation,
   meetingsApproveOperation,
@@ -193,6 +192,11 @@ export function registerCommands(program: Command): void {
         field: 'last_call',
         description: 'calling its number may take the last call your phone account holds; a caller then gets no ring',
       },
+      {
+        flags: '--operator-there <yes|no>',
+        field: 'operator_there',
+        description: 'whether you are in that meeting yourself; then it leaves the talking to you',
+      },
     ],
     ask: {
       field: 'way_in',
@@ -222,7 +226,11 @@ export function registerCommands(program: Command): void {
     ],
     options: [{ flags: '--person <name>', field: 'person', description: 'exact participant display name' }],
   });
-  registerOperationCommand(meetings, meetingsHereOperation, { name: 'here', arguments: [slug, id] });
+  registerOperationCommand(meetings, meetingsHereOperation, {
+    name: 'here',
+    arguments: [slug, id],
+    options: [{ flags: '--name <name>', field: 'name', description: 'the name on your own tile in the meeting' }],
+  });
   registerOperationCommand(meetings, meetingsLeaveOperation, {
     name: 'leave',
     arguments: [slug, id],
@@ -294,6 +302,11 @@ export function registerCommands(program: Command): void {
         flags: '--answer-to-name <on|off|unset>',
         field: 'answer_to_name',
         description: 'whether it answers its name while it only listens',
+      },
+      {
+        flags: '--quiet <rest|now|off>',
+        field: 'quiet',
+        description: 'in a running meeting: quiet for the rest of it, for three minutes, or no longer',
       },
     ],
   });
@@ -400,7 +413,6 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(joiners, meetingsJoinersRemoveOperation, { name: 'remove', arguments: [slug, adapter] });
 
   registerOperationCommand(joiners, joinerStatus, { name: 'status', arguments: [slug] });
-  registerOperationCommand(joiners, joinerSignIn, { name: 'sign_in', arguments: [slug] });
   const chat = meetings.command('chat').description('Import a saved meeting chat, and read the chat of a meeting.');
   registerOperationCommand(chat, meetingsChatImportOperation, {
     name: 'import',
@@ -612,6 +624,11 @@ export function registerCommands(program: Command): void {
         flags: '--instead',
         field: 'instead',
         description: 'take notes there, and not in another of your meetings at the same time',
+      },
+      {
+        flags: '--operator-there <yes|no>',
+        field: 'operator_there',
+        description: 'whether you are in that meeting yourself; then it leaves the talking to you',
       },
     ],
   });

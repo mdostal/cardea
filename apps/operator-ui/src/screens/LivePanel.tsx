@@ -32,6 +32,7 @@ import { type Clock, LiveHeader } from '../live/LiveHeader';
 import { LiveTranscript, PendingThoughts } from '../live/LiveTranscript';
 import { MediaColumn } from '../live/MediaColumn';
 import { MeetingBar } from '../live/MeetingBar';
+import { meetingFromEvents } from '../live/meeting';
 import { OutcomeCard } from '../live/OutcomeCard';
 import { RecordingToggle } from '../live/RecordingToggle';
 import { liveSessions, reduceEvents, type SessionView, selectSession } from '../live/reduce';
@@ -144,6 +145,11 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
   const [showTranslations, setShowTranslations] = useState(true);
   const wide = useMediaQuery(WIDE);
   const translated = view?.lines.some((line) => line.kind !== 'event' && line.translation) ?? false;
+  // Hosting, the opening waits for the guest: until one comes it is prepared, not said (PANT-4933).
+  const openingPrepared = useMemo(
+    () => view?.session.meeting === true && meetingFromEvents(events)?.waitingForGuest === true,
+    [view?.session.meeting, events],
+  );
 
   return (
     <section aria-labelledby="screen-title" className="live-screen">
@@ -169,7 +175,12 @@ export function LivePanel({ now, store: given }: LivePanelProps) {
           {!view.outcome && <PendingThoughts lines={view.lines} />}
           <div className={wide ? 'conversation-body' : 'conversation-body stacked'}>
             {slug && <MediaColumn key={JSON.stringify([slug, view.session.id])} slug={slug} view={view} wide={wide} />}
-            <LiveTranscript key={`t-${view.session.id}`} lines={view.lines} showTranslations={showTranslations} />
+            <LiveTranscript
+              key={`t-${view.session.id}`}
+              lines={view.lines}
+              showTranslations={showTranslations}
+              openingPrepared={openingPrepared}
+            />
           </div>
           {view.outcome ? (
             <OutcomeCard outcome={view.outcome} />

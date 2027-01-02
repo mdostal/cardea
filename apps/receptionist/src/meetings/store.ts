@@ -83,6 +83,8 @@ export interface MeetingOccurrence {
   otherAttendees?: number;
   /** The invitation names the operator, so they are expected in the meeting. */
   operatorAttends?: boolean;
+  /** What the invitation says of any address of the operator's (PANT-4525). */
+  operatorSign?: 'expected' | 'declined';
 }
 
 export interface StoredMeeting extends Omit<MeetingOccurrence, 'target'> {
@@ -390,6 +392,7 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
           next.agenda?.join('\n') || null,
           next.otherAttendees ?? null,
           next.operatorAttends === true ? 1 : 0,
+          next.operatorSign ?? null,
           at,
         ];
         if (known === undefined) {
@@ -399,8 +402,8 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
           await tx.run(
             `insert into meetings (id, origin, event_uid, original_start, state, reason, created_at,
                sequence, starts_at, ends_at, platform, way_in, organiser, title, agenda, other_attendees,
-               operator_attends, updated_at)
-               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               operator_attends, operator_sign, updated_at)
+               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [id, next.origin, next.eventUid, next.originalStart, state, decision.reason, at, ...facts],
           );
           await writeTarget(tx, id, next);
@@ -428,7 +431,8 @@ export function createMeetingStore(db: Store, now: () => number = Date.now): Mee
           (state !== 'skipped' && !sameTarget(await readTarget(tx, id), next.target));
         await tx.run(
           `update meetings set sequence = ?, starts_at = ?, ends_at = ?, platform = ?, way_in = ?,
-             organiser = ?, title = ?, agenda = ?, other_attendees = ?, operator_attends = ?, updated_at = ? where id = ?`,
+             organiser = ?, title = ?, agenda = ?, other_attendees = ?, operator_attends = ?,
+             operator_sign = ?, updated_at = ? where id = ?`,
           [...facts, id],
         );
         // Unchanged, the operator's approval stands, and one whose start went by is the scheduler's to

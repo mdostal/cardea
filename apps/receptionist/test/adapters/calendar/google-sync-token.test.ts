@@ -34,6 +34,7 @@ const rules: JoinRules = {
   takesLastCall: () => false,
   notesPossible: false,
   forNotes: () => undefined,
+  operatorAddresses: [],
 };
 
 describe('S10.14: incremental syncToken polling and 410 Gone resync', () => {

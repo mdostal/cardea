@@ -20,6 +20,7 @@ export const JoinForm = forwardRef<HTMLInputElement, { slug: string; onJoined():
   const [wayIn, setWayIn] = useState('');
   const [onlyNotes, setOnlyNotes] = useState(false);
   const [lastCall, setLastCall] = useState(false);
+  const [there, setThere] = useState(true);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -36,13 +37,21 @@ export const JoinForm = forwardRef<HTMLInputElement, { slug: string; onJoined():
       title: 'Join this meeting now?',
       detail: onlyNotes
         ? 'Cardea goes in, says that it takes notes, and stays quiet until the others have left.'
-        : 'Cardea goes in, says its opening line and talks to whoever is there.',
+        : there
+          ? 'Cardea goes in, says its opening line and leaves the talking to you.'
+          : 'Cardea goes in, says its opening line and talks to whoever is there.',
       action: 'Join',
     });
     try {
       const answer = await client.call(
         'meetings.join',
-        { slug, way_in: given, ...(onlyNotes ? { notes: true } : {}), ...(lastCall ? { last_call: true } : {}) },
+        {
+          slug,
+          way_in: given,
+          operator_there: there ? 'yes' : 'no',
+          ...(onlyNotes ? { notes: true } : {}),
+          ...(lastCall ? { last_call: true } : {}),
+        },
         { confirm },
       );
       if (answer.kind === 'done') {
@@ -50,6 +59,7 @@ export const JoinForm = forwardRef<HTMLInputElement, { slug: string; onJoined():
         // The next meeting is asked about again.
         setOnlyNotes(false);
         setLastCall(false);
+        setThere(true);
       }
       setWayIn('');
       onJoined();
@@ -84,6 +94,18 @@ export const JoinForm = forwardRef<HTMLInputElement, { slug: string; onJoined():
       />
       <p id={`${id}-help`} className="small muted">
         Such as +14155550100,,0000000000# for a number. It is used once and not kept on this page.
+      </p>
+      <label className="row">
+        <input
+          type="checkbox"
+          checked={there}
+          aria-describedby={`${id}-there`}
+          onChange={(event) => setThere(event.target.checked)}
+        />
+        I will be there myself
+      </label>
+      <p id={`${id}-there`} className="small muted">
+        Then it leaves the talking to you and answers when it is called by name.
       </p>
       <label className="row">
         <input

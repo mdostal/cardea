@@ -26,11 +26,11 @@ cardea token show --header-file "$dir/operator.hdr"
 google-chrome-stable --user-data-dir="$dir/chrome" --remote-debugging-address=127.0.0.1 --remote-debugging-port=0
 ```
 
-Sign in yourself, join exactly one Meet room and keep its chat panel open. In another terminal at the repository root, set the same directory and supply the receptionist slug and meeting id.
+Sign in yourself, join exactly one Meet room and keep its chat panel open. The bridge is a developer tool and is not part of a Cardea install: since 0.1.2 it is kept with the other operations tooling in the `cardea-ops` repository (D259). It reads the chat panel of your tab and sends what it sees to the `meetings.chat.live` operation of the running service, which any bridge of your own can call as well. In another terminal at the repository root, with `cardea-ops` checked out beside it, set the same directory and supply the receptionist slug and meeting id.
 
 ```sh
 dir="$CARDEA_HOME/meet-observer"
-node scripts/observe-meet.mjs "$slug" "$id" "$dir" "$dir/operator.hdr"
+node ../cardea-ops/scripts/observe-meet.mjs "$slug" "$id" "$dir" "$dir/operator.hdr"
 ```
 
 The bridge prints counts. Stop with Ctrl+C, close Chrome and remove the temporary header file. If the bridge stops on an API failure, restart it with the panel still open. The bridge sends batches to the running service. Its receptionist-wide event stream emits `meeting.chat` with `data.sentAtMs` and marked `untrusted.author` and `untrusted.text`. The stream is live only. Read history with `cardea meetings chat list <slug> <id>`.

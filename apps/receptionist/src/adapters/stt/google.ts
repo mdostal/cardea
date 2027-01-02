@@ -2,6 +2,7 @@ import type { Secret, SttErrorKind } from '@cardea/conversation';
 import WebSocket from 'ws';
 import { z } from 'zod';
 import type { StreamingStt } from '../../contracts/meeting.js';
+import { socketUrl } from '../../testing/socket-url.js';
 import { unfinishedClause } from '../unfinished-clause.js';
 
 export const googleStt = {
@@ -73,7 +74,7 @@ export function googleListening(
   // What was held goes out at once when the socket is ready, as base64 in JSON, and is no sign of falling behind.
   const behindBytes = heldBytes * 2 + GOOGLE_BEHIND_MS * samplesPerMs * 2;
   return (final, failed, heard, quiet) => {
-    const socket = new WebSocket(url, { headers: { 'x-goog-api-key': key.reveal() }, maxPayload: 65536 });
+    const socket = new WebSocket(socketUrl(url), { headers: { 'x-goog-api-key': key.reveal() }, maxPayload: 65536 });
     let ready = false;
     let closed = false;
     let words = '';

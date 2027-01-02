@@ -35,6 +35,7 @@ import { createAttemptLimiter } from './pairing.js';
 import { ASK_MS, ASKS_PER_MINUTE, createPanelAsks } from './panel-asks.js';
 import { signedInPerson } from './person-route.js';
 import { DEFAULT_UI_DIST, UI_PREFIX } from './static.js';
+import { cameThroughDoor } from './this-computer.js';
 
 export { PANEL_PAGE };
 
@@ -73,6 +74,7 @@ const csp = (host: string): string =>
   ].join('; ');
 
 const PER_MINUTE = 120;
+const PANEL_ELSEWHERE = "Type the panel's code on this company's own page, not on the page for all companies.";
 const NO_PASS = 'This panel has no pass, or it was withdrawn or ran out.';
 const BROWSERS = ['Edg', 'OPR', 'Firefox', 'Chrome', 'Safari'] as const;
 const BROWSER_NAMES = { Edg: 'Edge', OPR: 'Opera', Firefox: 'Firefox', Chrome: 'Chrome', Safari: 'Safari' } as const;
@@ -221,6 +223,7 @@ export function registerPanelRoutes(app: FastifyInstance, deps: PanelRouteDeps):
   app.post(PANEL_APPROVE_ROUTE, { bodyLimit: 1024 }, async (request, reply) => {
     const caller = signedInPerson(request, reply, policy);
     if (caller === undefined) return reply;
+    if (cameThroughDoor(request)) return apiError(reply, 'not_through_door', PANEL_ELSEWHERE);
     const parsed = approveBody.safeParse(request.body);
     if (!parsed.success) return apiError(reply, 'invalid_input');
     if (!caller.receptionists.includes(parsed.data.receptionist)) return apiError(reply, 'forbidden');

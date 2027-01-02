@@ -13,7 +13,7 @@ export interface CostRow {
   source: string;
 }
 export declare const REPO_URL: string;
-export declare const INSTALL_LINE: string;
+export declare const INSTALL_STEPS: string;
 export declare const PAGE_CSP: string;
 export declare const DEMO_CSP: string;
 export declare function pageItems(html: string): string[];

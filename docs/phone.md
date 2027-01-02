@@ -417,8 +417,8 @@ What the update does not hold is not guessed: the assistant says so and keeps yo
 **Not proven live.** This was tested against a stand-in for Plivo only. Check a real line once, on the machine Cardea runs on:
 
 ```sh
-node scripts/live-operator-call.mjs                                    # says whether it could call; rings nobody
-node scripts/live-operator-call.mjs --place-the-call --log <service log>
+node ../cardea-ops/scripts/live-operator-call.mjs                                    # says whether it could call; rings nobody
+node ../cardea-ops/scripts/live-operator-call.mjs --place-the-call --log <service log>
 ```
 
 It rings your confirmed phone, waits for the end and prints how it went and the names of the fields Plivo sent, without a number or a word said. The cases `--case not-answered` and `--case voicemail` check the other two ways a call can go.

@@ -494,6 +494,15 @@ export const MEETING_LISTEN = ['conversation', 'addressed'] as const;
  * own account organises or one with a single other person, and is a guest in any other. Calls always screen.
  */
 export const MEETING_STANCE = STANCE_SETTINGS;
+/**
+ * How it is in a meeting the operator is in, or expected in (PANT-4525): `polite` answers its name and seldom adds
+ * something, `listen` only answers its name, and `take_part` is as in any other meeting. The operator speaks for
+ * themselves there.
+ */
+export const MEETING_WITH_OPERATOR = ['polite', 'listen', 'take_part'] as const;
+export type MeetingWithOperator = (typeof MEETING_WITH_OPERATOR)[number];
+/** The one place that says which it is where nobody chose. */
+export const WITH_OPERATOR_DEFAULT: MeetingWithOperator = 'polite';
 
 /** What becomes of a meeting whose receptionist is not ready (PANT-3284): `join` tells the operator and goes in. */
 export const WHEN_NOT_READY = ['join', 'hold'] as const;
@@ -580,6 +589,13 @@ export const MEETING_NUMBERS = {
   deaf_notice_seconds: { default: 90, min: 0, max: 600 },
   /** How long the one rejoin after a dropped connection may take before it gives up (PANT-2764); 0 never rejoins. */
   rejoin_seconds: { default: 30, min: 0, max: 300 },
+  /**
+   * Hosting, how long after it was let in it waits for the first person (PANT-4933); null, the default, waits until
+   * the booked end. Recorders and note-takers are nobody. Its longest stay (`max_minutes`) still ends the wait.
+   */
+  guest_wait_minutes: { default: null, min: 1, max: 240 },
+  /** Hosting, how many minutes without a person before the operator is told once that the guest has not come; 0 never. */
+  guest_alert_minutes: { default: 5, min: 0, max: 240 },
 } as const;
 export type MeetingNumberKey = keyof typeof MEETING_NUMBERS;
 
@@ -726,6 +742,8 @@ const meetings = z.strictObject({
   keep_days: meetingNumber('keep_days'),
   deaf_notice_seconds: meetingNumber('deaf_notice_seconds'),
   rejoin_seconds: meetingNumber('rejoin_seconds'),
+  guest_wait_minutes: meetingNumber('guest_wait_minutes'),
+  guest_alert_minutes: meetingNumber('guest_alert_minutes'),
   opening_line: z
     .string()
     .min(1, `meetings.opening_line must be 1 to ${MEETING_OPENING_LINE_MAX} characters on one line`)
@@ -749,6 +767,7 @@ const meetings = z.strictObject({
   when_not_ready: meetingChoice('when_not_ready', WHEN_NOT_READY),
   few_entries_ok: flag('meetings.few_entries_ok').optional(),
   answer_to_name: flag('meetings.answer_to_name').optional(),
+  with_operator: meetingChoice('with_operator', MEETING_WITH_OPERATOR),
   greet_arrivals: flag('meetings.greet_arrivals').optional(),
   wait_for_people: flag('meetings.wait_for_people').optional(),
   room_picture: meetingChoice('room_picture', ROOM_PICTURE),
@@ -1211,6 +1230,10 @@ export interface MeetingSettings {
   deaf_notice_seconds: number;
   /** Seconds the one rejoin after a dropped connection may take; 0 never rejoins (PANT-2764). */
   rejoin_seconds: number;
+  /** Hosting, minutes it waits for the first person; null waits until the booked end (PANT-4933). */
+  guest_wait_minutes: number | null;
+  /** Hosting, minutes without a person before the operator is told once; 0 never (PANT-4933). */
+  guest_alert_minutes: number;
   /** Operator's own first words in a meeting, up to 300 characters; undefined uses the default fixed line. */
   opening_line?: string;
   /** Name the receptionist joins meetings under; undefined uses `<receptionist name> (AI assistant)`. */
@@ -1225,6 +1248,8 @@ export interface MeetingSettings {
   few_entries_ok: boolean;
   /** Only listening (`stance` `notes`): whether it answers when it is spoken to by name (PANT-4301). */
   answer_to_name: boolean;
+  /** How it is in a meeting the operator is in, or expected in (PANT-4525). */
+  with_operator: MeetingWithOperator;
   greet_arrivals: boolean;
   wait_for_people: boolean;
   /** Whether the live view may show the meeting room, drawn only from tiles it may show (PANT-3375). */
@@ -1292,7 +1317,7 @@ export function isIntroLink(value: string): boolean {
 /** The meeting settings of a document, each stored value or its default. */
 export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): MeetingSettings {
   const stored = document.meetings ?? {};
-  const number = (key: Exclude<MeetingNumberKey, 'dial_in.settle_seconds' | 'keep_days'>) =>
+  const number = (key: Exclude<MeetingNumberKey, 'dial_in.settle_seconds' | 'keep_days' | 'guest_wait_minutes'>) =>
     stored[key] ?? MEETING_NUMBERS[key].default;
   return {
     auto_join: stored.auto_join ?? 'anyone',
@@ -1329,6 +1354,8 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     keep_days: stored.keep_days ?? null,
     deaf_notice_seconds: number('deaf_notice_seconds'),
     rejoin_seconds: number('rejoin_seconds'),
+    guest_wait_minutes: stored.guest_wait_minutes ?? null,
+    guest_alert_minutes: number('guest_alert_minutes'),
     ...(stored.opening_line === undefined ? {} : { opening_line: stored.opening_line }),
     ...(stored.display_name === undefined ? {} : { display_name: stored.display_name }),
     ai_clients_may_join: stored.ai_clients_may_join ?? true,
@@ -1336,6 +1363,7 @@ export function meetingsOf(document: Pick<SettingsDocument, 'meetings'>): Meetin
     when_not_ready: stored.when_not_ready ?? 'join',
     few_entries_ok: stored.few_entries_ok ?? false,
     answer_to_name: stored.answer_to_name ?? true,
+    with_operator: stored.with_operator ?? WITH_OPERATOR_DEFAULT,
     greet_arrivals: stored.greet_arrivals ?? true,
     wait_for_people: stored.wait_for_people ?? true,
     room_picture: stored.room_picture ?? 'off',

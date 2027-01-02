@@ -9,6 +9,7 @@ import { useServices } from '../app/services';
 import { AtATerminal } from '../components/AtATerminal';
 import { Button } from '../components/Button';
 import { StatusLine } from '../components/StatusLine';
+import { MeetingStance } from '../meetings/MeetingStance';
 import { MeetingText } from '../meetings/MeetingText';
 import { OPENED, openMeeting } from '../meetings/open';
 import { fixCommand, fixText, platformText, reasonText, refusal, stateText } from '../meetings/text';
@@ -20,6 +21,7 @@ import { CoverAsk } from './CoverAsk';
 import type { Clock } from './LiveHeader';
 import { currentMeeting } from './meeting';
 import { clock } from './text';
+import { WhichIsYou } from './WhichIsYou';
 
 interface Known {
   rows: readonly MeetingRow[];
@@ -260,6 +262,20 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
         </p>
       ) : null}
       {fix && fixCommand(meeting.reason) ? <AtATerminal command={fixCommand(meeting.reason)} /> : null}
+      {inside && !meeting.over && meeting.state !== 'sitting_in' ? (
+        <>
+          <MeetingStance
+            key={`s-${meeting.id}`}
+            slug={slug}
+            of={{ id: meeting.id }}
+            label="In this meeting"
+            follow
+            // Cover for me has its own line about that, below.
+            asksHere={presence === undefined}
+          />
+          <WhichIsYou key={`w-${meeting.id}`} slug={slug} meetingId={meeting.id} events={events} />
+        </>
+      ) : null}
       {meeting.over ? null : <CoverAsk key={meeting.id} slug={slug} meetingId={meeting.id} events={events} />}
       {meeting.state === 'sitting_in' && !meeting.over ? (
         <CompanionReplies key={`c-${meeting.id}`} slug={slug} meetingId={meeting.id} events={events} />
@@ -275,6 +291,16 @@ export function MeetingBar({ slug, events, now = Date.now }: MeetingBarProps) {
         <div className="meeting-deaf" role="alert" data-camera="lost">
           <StatusLine tone="warn" still>
             {stateText('camera_lost')}. They see an empty tile. Cardea keeps trying to turn the camera on.
+          </StatusLine>
+        </div>
+      ) : null}
+      {meeting.waitingForGuest && !meeting.over ? (
+        <div className="meeting-deaf" role="status" data-guest={meeting.guestLate ? 'late' : 'waiting'}>
+          <StatusLine tone={meeting.guestLate ? 'warn' : 'info'} still>
+            {stateText('waiting_for_guest')}.{' '}
+            {meeting.guestLate
+              ? 'The guest has not come yet, and you were told. It waits until the booked end or the time you set.'
+              : 'Nobody but the receptionist, or a note-taker, is there yet. It says its opening line when somebody comes.'}
           </StatusLine>
         </div>
       ) : null}

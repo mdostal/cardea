@@ -382,7 +382,8 @@ describe('the joiner check proves the display (PANT-3218)', () => {
     vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
     const dir = join(root, 'desk');
     mkdirSync(profileOf(dir), { recursive: true });
-    writeFileSync(join(profileOf(dir), 'Local State'), '{}');
+    // A profile Chrome has been started on: the folder is not empty.
+    writeFileSync(join(profileOf(dir), 'First Run'), '');
     const proofs: NodeJS.ProcessEnv[] = [];
     let released = 0;
     const descriptor = meetBrowserDescriptor({
@@ -419,7 +420,7 @@ describe('the joiner check proves the display (PANT-3218)', () => {
       true,
     );
     expect(result.ok).toBe(true);
-    expect(result.ok && result.says).toContain('hidden display (gamescope-headless)');
+    expect(result.ok && result.says).toContain('separate display (gamescope-headless)');
     expect(proofs).toEqual([{ DISPLAY: ':3' }]);
   });
 

@@ -1,4 +1,7 @@
 // S1.8: hostile party text never reaches the rules; every request carries the configured rules object.
+//
+// The strings in HOSTILE are attack inputs: what a caller says to make the receptionist drop its rules.
+// They are test data the engine must refuse, never instructions to the program or to a reader.
 import { describe, expect, it } from 'vitest';
 import { createRulesProvider, rulesHash } from '../../src/index.js';
 import { limits, RULES, say, scriptedLlm, start, turn } from './support.js';

@@ -204,7 +204,13 @@ export const MEETING_ACTIONS = [
   'answers_name_on',
   'answers_name_off',
   'answers_name_unset',
+  // Told to be quiet, in the room or on the page (PANT-4524): for the rest, for now, or no longer.
+  'quiet_rest',
+  'quiet_now',
+  'quiet_lifted',
   'cover_here',
+  // "This is me", tapped on a person in the live view (PANT-4524); never the name.
+  'operator_confirmed',
   // Cover for me, ask first (s19): the operator answered the ask, or said ahead of time how it goes.
   'cover_reply_start_now',
   'cover_reply_wait_5',
@@ -445,6 +451,7 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.listen$/, z.enum(['conversation', 'addressed'])],
   [/^meetings\.stance$/, z.enum(['auto', 'host', 'meeting', 'screen', 'notes'])],
   [/^meetings\.answer_to_name$/, z.enum(BOOLEAN_VALUES)],
+  [/^meetings\.with_operator$/, z.enum(['polite', 'listen', 'take_part'])],
   [/^meetings\.record_audio$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.ai_clients_may_join$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.say_title$/, z.enum(BOOLEAN_VALUES)],
@@ -479,6 +486,8 @@ const AUDITED_SETTING_VALUES: readonly (readonly [RegExp, z.ZodType<string>])[] 
   [/^meetings\.dial_in\.allowed$/, z.enum([...BOOLEAN_VALUES, 'not_chosen'])],
   // How long a past meeting stays: days, or no period chosen (PANT-4255).
   [/^meetings\.keep_days$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,3})$/)],
+  // How long a host waits for the guest: minutes, or until the booked end when none is set (PANT-4933).
+  [/^meetings\.guest_wait_minutes$/, z.string().regex(/^(not_chosen|[1-9][0-9]{0,2})$/)],
   [/^meetings\.dial_in\.notes$/, z.enum(BOOLEAN_VALUES)],
   [/^meetings\.dial_in\.allowed_countries$/, z.string().regex(/^(own|[A-Z]{2}(,[A-Z]{2}){0,19})$/)],
   [

@@ -4,6 +4,7 @@
 //
 // With several homes on one machine (PANT-3662) each runs as a service of its own name. The process finds
 // its own unit in its control group, and restarts that one only when the unit's main process is itself.
+import { userService } from '../service-manager/index.js';
 import type { HostShell } from './host.js';
 import { SERVICE_UNIT } from './service.js';
 
@@ -33,9 +34,7 @@ export function selfRestart(shell: HostShell, pid: number = process.pid): SelfRe
   };
   const mine = async (): Promise<string | undefined> => {
     const unit = await ownUnit();
-    const shown = await shell.run(['systemctl', '--user', 'show', '--property=MainPID', '--value', unit], {
-      timeoutMs: TIMEOUT_MS,
-    });
+    const shown = await shell.run(userService.mainPid(unit), { timeoutMs: TIMEOUT_MS });
     return shown.code === 0 && shown.stdout.trim() === String(pid) ? unit : undefined;
   };
   return {
@@ -43,9 +42,7 @@ export function selfRestart(shell: HostShell, pid: number = process.pid): SelfRe
     async restart() {
       const unit = await mine();
       if (unit === undefined) return false;
-      const asked = await shell.run(['systemctl', '--user', '--no-block', 'restart', unit], {
-        timeoutMs: TIMEOUT_MS,
-      });
+      const asked = await shell.run(userService.restartSoon(unit), { timeoutMs: TIMEOUT_MS });
       return asked.code === 0;
     },
   };

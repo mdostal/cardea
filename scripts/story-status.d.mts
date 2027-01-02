@@ -4,6 +4,7 @@ export declare const LEDGER_FILE: string;
 export declare const STORY_STATUSES: string[];
 export declare const EPIC_STATUSES: string[];
 export declare const LEDGER_KINDS: string[];
+export declare const OPS_PREFIX: string;
 export declare function testNames(text: string): string[];
 export declare function resolvesTest(name: string, files: string[]): boolean;
 export declare function mergedTickets(root: string): Set<string> | undefined;

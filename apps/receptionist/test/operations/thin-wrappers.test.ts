@@ -262,7 +262,6 @@ describe('CLI commands are thin wrappers (B2.18)', () => {
       'meetings intro approve': 'meetings.intro.approve',
       'meetings intro decline': 'meetings.intro.decline',
       'meetings joiners status': 'meetings.joiners.status',
-      'meetings joiners sign_in': 'meetings.joiners.sign_in',
       'meetings joiners add': 'meetings.joiners.add',
       'meetings joiners remove': 'meetings.joiners.remove',
       'meetings chat import': 'meetings.chat.import',

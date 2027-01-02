@@ -366,6 +366,9 @@ const wayInField = z
     (text) => readHandJoin(text) !== undefined,
     'no meeting link and no number with its digits was found; write the number with + and its country code, then the digits, as in +14155550100,,0000000000#',
   );
+/** "Will you be there yourself?" Then it leaves the talking to you, as `meetings.with_operator` says. */
+export const operatorThereField = z.enum(['yes', 'no']);
+
 const joinInput = z.strictObject({
   slug: slugField,
   way_in: wayInField,
@@ -375,13 +378,14 @@ const joinInput = z.strictObject({
   notes: z.boolean().optional(),
   /** By its number, it may take the last call the phone account holds (PANT-4256); a caller then gets no ring. */
   last_call: z.boolean().optional(),
+  operator_there: operatorThereField.optional(),
 });
 
 /** Joins a meeting now. */
 export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOutput> = {
   name: 'meetings.join',
   description:
-    'Join a meeting now, by its link or by its number and digits. It needs the running service. The same limits apply as to an invitation. With notes, it only takes notes: it says who it is and that it takes notes, and answers only when spoken to by name. With last_call, a call to its number may take the last call the phone account holds.',
+    'Join a meeting now, by its link or by its number and digits. It needs the running service. The same limits apply as to an invitation. With notes, it only takes notes: it says who it is and that it takes notes, and answers only when spoken to by name. With last_call, a call to its number may take the last call the phone account holds. operator_there: whether you are in that meeting yourself; with yes it leaves the talking to you, as the setting meetings.with_operator says.',
   input: joinInput,
   output: actionOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -394,7 +398,7 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
     preview: (ctx, { slug }) => readyPreview(ctx, slug),
     scriptable: true,
   },
-  async handler(ctx, { slug, way_in, intake, notes, last_call }) {
+  async handler(ctx, { slug, way_in, intake, notes, last_call, operator_there }) {
     // Refused here, not in the schema, so an API or MCP caller is told why (a schema refusal reads "invalid input").
     if (notes === true && intake !== undefined) {
       throw new RefusedOperationError('A setup interview asks questions, so it cannot also just take notes.');
@@ -407,6 +411,7 @@ export const meetingsJoinOperation: Operation<typeof joinInput, typeof actionOut
       ...(intake === undefined ? {} : { intake }),
       ...(notes === true ? { notes } : {}),
       ...(last_call === true ? { lastCall: true } : {}),
+      ...(operator_there === undefined ? {} : { operatorThere: operator_there }),
     };
     return acted(await meetingsOf(ctx).join(ctx.home, slug, wanted, changedBy(ctx)));
   },
@@ -471,17 +476,23 @@ export const meetingsToolOperation: Operation<typeof toolInput, typeof toolOutpu
     return { result };
   },
 };
-export const meetingsHereOperation: Operation<typeof oneInput, typeof actionOutput> = {
+const hereInput = z.strictObject({
+  ...oneInput.shape,
+  /** The name on the operator's own tile, as the live view shows it: "This is me". */
+  name: z.string().trim().min(1).max(120).optional(),
+});
+export const meetingsHereOperation: Operation<typeof hereInput, typeof actionOutput> = {
   name: 'meetings.here',
-  description: 'Tell a running cover meeting you are here and keep taking notes.',
-  input: oneInput,
+  description:
+    'Tell the receptionist that you are in the running meeting yourself. With name, the name on your own tile there as the live view shows it, that person is you for this meeting: your voice can then tell it to be quiet, to speak again or to only take notes, and the name is kept for the next time (meetings.cover.operator_names). A running cover meeting is handed back to you.',
+  input: hereInput,
   output: actionOutput,
   surfaces: { cli: true, api: true, mcp: true },
   slugArg: 'slug',
   scopes: ['write'],
   mutates: true,
-  async handler(ctx, { slug, id }) {
-    const result = await meetingsOf(ctx).here?.(ctx.home, slug, id, changedBy(ctx));
+  async handler(ctx, { slug, id, name }) {
+    const result = await meetingsOf(ctx).here?.(ctx.home, slug, { id, name }, changedBy(ctx));
     if (!result) throw new RefusedOperationError('The running service is required.');
     return acted(result);
   },
@@ -559,10 +570,7 @@ export const meetingsJoinersAddOperation: Operation<typeof addInput, typeof join
     describe: joinerText,
     scriptable: false,
   },
-  terminalSecrets: ({ adapter, settings }, services) =>
-    (services.meetings?.secretFields(adapter) ?? []).filter(
-      (field) => field.name !== 'GOOGLE_PASSWORD' || !!settings?.google_account,
-    ),
+  terminalSecrets: ({ adapter }, services) => services.meetings?.secretFields(adapter) ?? [],
   terminalSetup: async (home, { slug, adapter, settings }, services) =>
     services.meetings?.joinerSetup(home, { slug, adapter, settings: settings ?? {} }),
   async handler(ctx, { slug, adapter, settings }) {
@@ -587,7 +595,8 @@ const accountOutput = z.strictObject({
 });
 export const joinerStatus: Operation<typeof accountInput, typeof accountOutput> = {
   name: 'meetings.joiners.status',
-  description: 'Check the dedicated Google profile. Status is cached for six hours.',
+  description:
+    'Check whether the dedicated Google profile is signed in. Cardea only looks: a person signs the profile in. Status is cached for six hours.',
   input: accountInput,
   output: accountOutput,
   surfaces: { cli: true, api: true, mcp: true },
@@ -595,27 +604,6 @@ export const joinerStatus: Operation<typeof accountInput, typeof accountOutput> 
   scopes: ['read'],
   mutates: false,
   handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, false),
-};
-const signInText = ({ slug }: z.infer<typeof accountInput>): string =>
-  `Sign ${slug} in to its Google account for meetings, with the password stored for it.`;
-
-export const joinerSignIn: Operation<typeof accountInput, typeof accountOutput> = {
-  name: 'meetings.joiners.sign_in',
-  description: 'Sign in the dedicated Google profile once with its bound secret. Stop at any challenge.',
-  input: accountInput,
-  output: accountOutput,
-  surfaces: { cli: true, api: true, mcp: true },
-  slugArg: 'slug',
-  scopes: ['admin'],
-  mutates: true,
-  class: 'approval_required',
-  approvalSummary: byName(signInText),
-  confirm: {
-    required: () => true,
-    describe: signInText,
-    scriptable: false,
-  },
-  handler: (ctx, { slug }) => meetingsOf(ctx).account(ctx.home, slug, true),
 };
 
 const removeInput = z.strictObject({ slug: slugField, adapter: wayAdapterField });
@@ -717,6 +705,5 @@ export const MEETINGS_OPERATIONS = [
   meetingsJoinersAddOperation,
   meetingsJoinersRemoveOperation,
   joinerStatus,
-  joinerSignIn,
   meetingsWaysOperation,
 ] as const;

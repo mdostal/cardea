@@ -229,18 +229,19 @@
               Cardea. Open it from the Start menu; the first time, it asks you to make up a user name and a password.
             </p>
             <p>
-              Then open a terminal (on Windows, the Ubuntu window: a window where you type commands), paste this one line
-              and press Enter. It is the only line you type:
+              Then open a terminal (on Windows, the Ubuntu window: a window where you type commands), paste these two
+              lines and press Enter. The first downloads the installer into a file named install, which you can read
+              before it runs; the second runs it:
             </p>
             <div class="line">
-              <pre><code id="install-line">{{INSTALL_LINE}}</code></pre>
-              <button type="button" class="button copy" data-copy="install-line">Copy</button>
+              <pre><code id="install-steps">{{INSTALL_STEPS}}</code></pre>
+              <button type="button" class="button copy" data-copy="install-steps">Copy</button>
             </div>
             <p class="small" role="status" aria-live="polite" data-copy-status></p>
             <p>
               It installs the newest release after checking that it is the real one. If it is not, nothing is
               installed. It downloads Node, the engine Cardea runs on, from nodejs.org and Cardea from its releases on
-              GitHub. Cardea then opens in your browser, already signed in; if no browser opens, copy the address it shows into
+              GitHub, and the top of the installer lists everything it changes on your computer. Cardea then opens in your browser, already signed in; if no browser opens, copy the address it shows into
               your browser.
             </p>
           </section>

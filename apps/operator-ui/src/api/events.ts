@@ -11,9 +11,11 @@
 //
 // `createEventStore` keeps what arrived: one entry per `seq`, in `seq` order, whatever order and
 // however often the frames came. `useEvents` reads it from React through `useSyncExternalStore`.
+
 import { fetchEventSource } from '@microsoft/fetch-event-source';
 import { useSyncExternalStore } from 'react';
 import type { Untrusted } from './operations';
+import { address } from './place';
 import type { Session } from './session';
 
 export interface StreamEvent {
@@ -64,7 +66,6 @@ export interface EventStreamOptions {
   onReset?(): void;
   auth: Session;
   onUnauthorized?(): void;
-  base?: string;
   fetch?: typeof fetch;
   /** Milliseconds before reconnecting after the connection drops; each refusal in a row doubles it, up to a minute. */
   retryMs?: number;
@@ -136,7 +137,7 @@ export function openEventStream(options: EventStreamOptions): EventStreamHandle 
   const { slug } = options;
   const params = new URLSearchParams(slug === undefined ? { receptionists: 'all' } : { slug });
   if (options.session) params.set('session', options.session);
-  const url = `${options.base ?? ''}/api/v1/events/stream?${params.toString()}`;
+  const url = address(`/api/v1/events/stream?${params.toString()}`);
   const retryMs = options.retryMs ?? 2000;
 
   let lastSeq = options.lastSeq;

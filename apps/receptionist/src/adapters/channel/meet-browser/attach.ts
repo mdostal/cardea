@@ -1,6 +1,10 @@
-// Attach mode for Google Meet (PANT-2851). Google turns away browsers that are under test control
-// ("You can't join this video call"), so for Meet Cardea starts a normal Google Chrome on the
-// receptionist's own profile and steers its tab over the DevTools protocol.
+// Attach mode for Google Meet (PANT-2851). Google Meet does not admit the test browser that Playwright
+// starts ("You can't join this video call"), so for Meet Cardea starts the Google Chrome installed on the
+// machine, on the receptionist's own signed-in profile, and steers its tab over the DevTools protocol.
+//
+// What it does not do: it hides nothing from the meeting service. No switch masks that the browser is
+// remote-controlled (`navigator.webdriver` stays set while the debugging port is open), and Cardea neither
+// stores nor types a Google password: a person signs the profile in (D257).
 //
 // Rules.
 // - The command line carries no automation or test switch: no --enable-automation, no headless, no
@@ -8,14 +12,14 @@
 // - The debugging port is chosen by Chrome and bound to a loopback address; any other address is refused
 //   before Chrome starts, and Cardea only ever connects to the loopback address it asked for.
 // - The port lives as long as the meeting: closing quits that Chrome, which closes the port.
-// - D102: only the hidden sign-in driver may enter a scoped password. Never copy a profile.
+// - Never copy a profile, and never enter a password into it (D257, which amends D102).
 // - A Chrome a killed service left behind sits in the meeting and holds the profile. Cardea writes down which Chrome
 //   is its own (OWNER_FILE), and closes that one, and only when the service that started it is gone (PANT-4247).
-// - Chrome draws on the service's hidden display (display.ts), never on the operator's desktop unless the
-//   operator chose `desktop` at the terminal. It starts with an environment written out in full (that
+// - Chrome draws on the service's separate virtual display (display.ts), never on the operator's desktop unless
+//   the operator chose `desktop` at the terminal. It starts with an environment written out in full (that
 //   display's DISPLAY and an allowlist), on X11, muted, with the profile's own password store and no
-//   notifications, so it shows nothing, plays nothing and asks nothing on the desktop. A hidden display is
-//   not headless mode: it is the same ordinary Chrome, drawing where nobody looks.
+//   notifications, so the operator's own desktop, speakers and notifications are left alone. A separate
+//   display is not headless mode: it is the same ordinary Chrome, with its own screen.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { isIP } from 'node:net';
@@ -362,7 +366,7 @@ export async function openAttachedChrome(dir: string, display: DisplayHold): Pro
   const { env, adapter } = await display.acquire();
   if (adapter === 'desktop') {
     throw new NoDisplayError(
-      'account sign-in needs a hidden display, and the display is set to desktop.',
+      'account sign-in needs a separate display, and the display is set to desktop.',
       'Set display to auto, then run cardea doctor again.',
     );
   }

@@ -553,9 +553,16 @@ textarea.field {
   font-size: var(--scale-xs);
 }
 
-.tag.not-stored {
+.tag.not-stored,
+.tag.prepared {
   display: inline-flex;
   margin: var(--space-1) 0 0;
+}
+
+/* The opening line waits for the guest: prepared, not said (PANT-4933). */
+.transcript li[data-prepared] .said {
+  font-style: italic;
+  opacity: 0.75;
 }
 
 .new-lines {
@@ -1316,6 +1323,26 @@ textarea.field {
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-2);
+}
+
+/* Which person in the meeting is the operator (PANT-4524): a name and its button share a line, long names wrap. */
+.which-is-you ul {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.which-is-you li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.which-is-you li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* A past meeting's page (PANT-3659): one column at any width, long words from the meeting wrap, nothing scrolls sideways. */
@@ -4296,6 +4323,31 @@ textarea.field {
   border: 0;
 }
 
+.who-ask > * {
+  margin: 0;
+}
+
+.who-ask > .actions {
+  justify-content: start;
+}
+
+/* the companies of one address (s51), in the chooser and on the page of one that is away */
+.company-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.company-away .company-rows {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+}
+
+.company-away h2 {
+  margin-top: var(--space-6);
+}
+
 .who-note,
 .who-made {
   margin: 0;
@@ -6853,7 +6905,7 @@ dialog.go-to {
 
 /* on a phone the top bar is one line (PANT-3645): the receptionist's name alone, cut short with its full name in the
    menu it opens; the business stays for a screen reader */
-.shell:not(.wide) .who-org {
+.shell:not(.wide) .who-org:not(.who-place) {
   position: absolute;
   width: 1px;
   height: 1px;

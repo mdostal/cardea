@@ -7,7 +7,6 @@
 //
 //   npm run build && CARDEA_UI_E2E_CHROMIUM=<chromium> npm run ui:e2e:service -w @cardea/operator-ui
 //   CARDEA_UI_E2E_SHOTS=<folder> also leaves screenshots, light and dark, at 1440 and 390 px.
-import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
@@ -16,10 +15,11 @@ import type { StreamingStt } from '../../receptionist/src/contracts/meeting.js';
 import { pairingCode } from '../../receptionist/test/support/browser-session.js';
 import { MODEL_KEY, SLUG, SPEECH_KEY } from '../../receptionist/test/support/fake-providers.js';
 import { type LivePhone, livePhone } from '../../receptionist/test/support/live-phone.js';
+import { rewriteSecretsFile } from '../../receptionist/test/support/secrets-file.js';
 import { sayWhy } from './say-why';
 
 const GOOGLE_KEY = 'google-test-key-not-real';
-const OPENAI_KEY = ['sk', 'test-key-not-real-0000000000000000000000'].join('-');
+const OPENAI_KEY = 'openai-test-key-not-real-0000000000000000';
 const shots = process.env.CARDEA_UI_E2E_SHOTS;
 const step = (text: string) => process.stdout.write(`  - ${text}\n`);
 
@@ -109,15 +109,13 @@ beforeAll(async () => {
     keyCheckFetch: speechServices,
     // Like a new install of the first five minutes: one Google key, and none for OpenAI.
     afterInit: async (h) => {
-      const file = join(h.home, 'secrets.env');
-      const kept = readFileSync(file, 'utf8')
-        .split('\n')
-        .filter((line) => !line.includes(SPEECH_KEY) && !line.includes(MODEL_KEY))
-        .join('\n');
-      writeFileSync(
-        file,
-        `${kept}\nCARDEA_SECRET__${slot}__STT_PGOOGLE__API_KEY=${GOOGLE_KEY}\nCARDEA_SECRET__${slot}__TTS_PGOOGLE__API_KEY=${GOOGLE_KEY}\n`,
-      );
+      rewriteSecretsFile(h.home, {
+        without: [SPEECH_KEY, MODEL_KEY],
+        add: [
+          `CARDEA_SECRET__${slot}__STT_PGOOGLE__API_KEY=${GOOGLE_KEY}`,
+          `CARDEA_SECRET__${slot}__TTS_PGOOGLE__API_KEY=${GOOGLE_KEY}`,
+        ],
+      });
     },
   });
 });

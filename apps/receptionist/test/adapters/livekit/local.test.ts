@@ -23,7 +23,7 @@ import { baseConfig } from '../../screening/fixtures.js';
 import { settingsHome } from '../../settings/helpers.js';
 import { type Event, events, freePorts, until, wrapper } from '../../support/fake-livekit.js';
 
-const SPEECH_KEY = 'sk-test-speech-key';
+const SPEECH_KEY = 'test-key-speech-key';
 
 const cleanup: Array<() => Promise<void> | void> = [];
 afterEach(async () => {

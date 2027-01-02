@@ -14,7 +14,7 @@ describe('buildMessageRecord', () => {
   it('fields are sanitised', () => {
     const long = 'a'.repeat(5000);
     const record = build({
-      callerName: '  Sam\u0000 Exa‮mple\r\n\t ',
+      callerName: '  Sam\u0000 Exa\u202Emple\r\n\t ',
       reason: `${long}\u0007`,
       note: `line one\nline two ${long}`,
       callbackNumber: ' +44 20 7946 0958 ',

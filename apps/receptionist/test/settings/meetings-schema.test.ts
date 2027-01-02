@@ -12,6 +12,7 @@ import {
   meetingsOf,
   parseSettingsDocument,
   type SettingsDocument,
+  WITH_OPERATOR_DEFAULT,
 } from '../../src/settings/schema.js';
 import { bearer, captureLogger, TOKEN } from '../http/support.js';
 import { settingsHome, snapshot } from './helpers.js';
@@ -116,7 +117,7 @@ describe('J3.129 settings: the meetings block', () => {
         const set = await h.run(['settings', 'set', 'studio', '--', `meetings.${key}`, String(value)], { confirm });
         expect(set.code).toBe(1);
         expect(set.err).toBe(
-          `error: meetings.${key} must be a whole number from ${min} to ${max}${key === 'keep_days' ? ', or keep' : ''}\n`,
+          `error: meetings.${key} must be a whole number from ${min} to ${max}${key === 'keep_days' ? ', or keep' : key === 'guest_wait_minutes' ? ', or booked_end' : ''}\n`,
         );
       }
       for (const value of [max, min]) {
@@ -210,6 +211,7 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.tools': 'default',
       'meetings.stance': 'auto',
       'meetings.answer_to_name': true,
+      'meetings.with_operator': WITH_OPERATOR_DEFAULT,
       'meetings.dial_in.allowed': 'not chosen',
       'meetings.dial_in.notes': false,
       'meetings.dial_in.allowed_countries': 'own',
@@ -225,6 +227,8 @@ describe('J3.130 settings: the joiners', () => {
       'meetings.keep_days': 'keep',
       'meetings.deaf_notice_seconds': 90,
       'meetings.rejoin_seconds': 30,
+      'meetings.guest_wait_minutes': 'booked_end',
+      'meetings.guest_alert_minutes': 5,
       'meetings.opening_line': 'default',
       'meetings.display_name': 'default',
       'meetings.ai_clients_may_join': true,

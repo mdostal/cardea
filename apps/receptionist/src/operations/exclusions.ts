@@ -62,6 +62,53 @@ export const COMMAND_EXCLUSIONS: readonly CommandExclusion[] = [
       'owns the process like start and prints a pairing code like ui pair; API: a session must be granted at the terminal, ' +
       'never by a network caller; MCP: a model client must never see or hand out a sign-in code',
   },
+  // PANT-4909 (D27, D255): one page for all companies on this computer. The commands act outside every install, and the
+  // API and MCP belong to one install each: neither may learn of another company or decide who signs in to all of them.
+  {
+    command: 'door add',
+    reason:
+      'acts outside every install, and the API and MCP belong to one: a company joins only at the terminal of the account that owns its folder (D255)',
+  },
+  {
+    command: 'door remove',
+    reason:
+      'acts outside every install, and the API and MCP belong to one: which companies share a page is decided at the terminal (D255)',
+  },
+  {
+    command: 'door list',
+    reason: 'acts outside every install, and the API and MCP belong to one: no install may learn of another (D255)',
+  },
+  {
+    command: 'door start',
+    reason:
+      'acts outside every install, and the API and MCP belong to one: the shared page is a service of the computer, not of a company (D255)',
+  },
+  {
+    command: 'door stop',
+    reason:
+      'acts outside every install, and the API and MCP belong to one: the shared page is a service of the computer, not of a company (D255)',
+  },
+  {
+    command: 'door address',
+    reason:
+      'acts outside every install, and the API and MCP belong to one: the address of the shared page is no setting of a company (D255)',
+  },
+  {
+    command: 'door devices remove',
+    reason:
+      'acts outside every install, and the API and MCP belong to one: the devices signed in to all companies are managed on the shared page and at the terminal (D255)',
+  },
+  {
+    command: 'door serve',
+    reason:
+      'acts outside every install, and the API and MCP belong to one: it owns the process of the shared page, like start (D255)',
+  },
+  {
+    command: 'door code',
+    reason:
+      'prints a code that signs a device in to every company; like ui pair it is given at the terminal only, ' +
+      'never by a network caller or to a model client (D255)',
+  },
   // PANT-3399: the browser demo for people who have not set up Cardea; example data, no instance, no key.
   {
     command: 'demo',

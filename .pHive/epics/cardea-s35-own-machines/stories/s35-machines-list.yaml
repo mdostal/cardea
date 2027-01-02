@@ -18,7 +18,7 @@ acceptance_criteria:
 - "Given an unknown host key or a login that asks for a password, then adding stops and names the line to run."
 - "Given an API or MCP client, then adding and forgetting become a request that a person approves."
 context:
-  notes: "home/installs-list.ts, control/ui/installs-route.ts, where/host.ts sshShell, core/seat-memory.ts, scripts/load-test.mjs (PARTS ends at 8 calls and 2 meetings) writes its result where the list reads it"
+  notes: "home/installs-list.ts, control/ui/installs-route.ts, where/host.ts sshShell, core/seat-memory.ts, cardea-ops:scripts/load-test.mjs (PARTS ends at 8 calls and 2 meetings) writes its result where the list reads it"
 cross_cutting:
 - concern: generic-core
   action: "No real name, number, address, company or folder of a real computer."

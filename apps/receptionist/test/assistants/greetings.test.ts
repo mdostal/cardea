@@ -85,7 +85,7 @@ describe('what a line may say', () => {
 
   it('puts a line on one line and orders the kinds that are off', () => {
     const parsed = greetingsSchema.parse({
-      lines: [{ kind: 'extra', text: ' Fine\n day.‮ ' }],
+      lines: [{ kind: 'extra', text: ' Fine\n day.\u202E ' }],
       off: ['offers_help', 'hello', 'hello'],
     });
     expect(parsed).toEqual({ lines: [line('extra', 'Fine day.')], off: ['hello', 'offers_help'] });

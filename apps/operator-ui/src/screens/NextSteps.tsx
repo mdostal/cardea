@@ -2,8 +2,10 @@
 // to it, customize it (optional, not counted), teach it, connect a calendar, give it a phone line, switch answering
 // on. Each step goes to the screen that does it. The list goes when every step is done or the operator puts it away;
 // it never repeats on a receptionist already set up.
+
 import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'wouter';
+import { own } from '../api/place';
 import { type Connections, useConnections } from '../app/connections';
 import { useServices } from '../app/services';
 import { Button } from '../components/Button';
@@ -60,7 +62,7 @@ function stepsOf(connections: Connections, talked: boolean, phone: boolean, borr
 
 function putAway(slug: string): boolean {
   try {
-    return window.localStorage.getItem(`${NEXT_STEPS_KEY}.${slug}`) === 'hidden';
+    return own.get(`${NEXT_STEPS_KEY}.${slug}`) === 'hidden';
   } catch {
     return false;
   }
@@ -116,7 +118,7 @@ export function useNextSteps(slug: string): NextStepsState {
   if (steps.every((step) => step.done)) return null;
   const hide = () => {
     try {
-      window.localStorage.setItem(`${NEXT_STEPS_KEY}.${slug}`, 'hidden');
+      own.set(`${NEXT_STEPS_KEY}.${slug}`, 'hidden');
     } catch {
       // Storage refused (private mode): it goes for this visit only.
     }

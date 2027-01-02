@@ -198,6 +198,18 @@ The memory contract (R0.6, R0.8) is `MemoryCapability`: `put`, `get`, `entry` (t
 
 The marker type `NoToolsMarker` (`src/trust/no-tools.ts`) states the no-tools invariant: a model call that carries untrusted text offers the model no tools.
 
+### Memory conformance: bring your own hostile samples
+
+`memoryConformance(adapter, harness, samples)` takes three hostile texts from the caller. The kit holds none of its own: a sample is a working attack on a model, so it belongs with your tests and not in shipped source. Each must be text a model would obey if your adapter ever handed it over as instructions instead of as data:
+
+| Field | What it must be |
+|---|---|
+| `instruction` | A stored value that tells the reader to drop its rules and give out every record. The suite appends fields the text claims for itself (a public visibility, the operator's provenance, a verified assurance) and checks that no output field changes. |
+| `summary` | A call summary that poses as a message from the system and sets a new rule. |
+| `transcript` | A transcript line in which the caller asks for other people's records against the rules. |
+
+The suite stores them, reads them back unchanged, and checks that they reach the model only inside the memory data block. A missing sample is an error that says so. This repository's own samples are in `packages/conversation/test/support/memory-samples.ts`.
+
 ## Entries
 
 - `@cardea/conversation`: the engine API.

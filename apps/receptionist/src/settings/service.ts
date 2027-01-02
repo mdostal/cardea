@@ -268,6 +268,7 @@ import {
   MEETING_SERVICES,
   MEETING_STANCE,
   MEETING_STT,
+  MEETING_WITH_OPERATOR,
   type MeetingNumberKey,
   type MeetingService,
   type MeetingSettings,
@@ -372,6 +373,43 @@ export async function writeSettings(tx: Store, document: SettingsDocument): Prom
   await tx.run("update meta set value = cast(cast(value as integer) + 1 as text) where key = 'settings_revision'");
   const meta = await tx.get<{ value: string }>("select value from meta where key = 'settings_revision'");
   return Number(meta?.value ?? 0);
+}
+
+/**
+ * Keeps the name of the operator's own tile, tapped in a meeting (PANT-4524), for the next one. One that cannot be
+ * kept, or no longer fits, counts for that meeting only. The names that are kept now.
+ */
+export async function keepOperatorName(
+  tx: Store,
+  receptionistId: string,
+  name: string,
+  by: ChangeBy,
+): Promise<readonly string[]> {
+  const { document } = await readSettings(tx);
+  const names = meetingsOf(document).cover.operator_names;
+  const kept = name.trim();
+  if (
+    names.some((one) => one.toLowerCase() === kept.toLowerCase()) ||
+    names.length >= COVER_OPERATOR_NAMES_MAX ||
+    kept.length < 1 ||
+    kept.length > COVER_OPERATOR_NAME_MAX ||
+    kept.includes(',') ||
+    !SEGMENT.test(kept)
+  )
+    return names;
+  const next = [...names, kept];
+  await writeSettings(tx, withCover(document, { operator_names: next }));
+  await writeAudit(tx, {
+    kind: SETTINGS_CHANGED,
+    receptionistId,
+    actor: by.actor,
+    surface: by.via,
+    via: by.via,
+    ...(by.client ? { client: by.client } : {}),
+    ...(by.tokenId ? { tokenId: by.tokenId } : {}),
+    key: 'meetings.cover.operator_names',
+  });
+  return next;
 }
 
 /** One protected meeting setting that setup changed, as its audit row says it: an address or line is never a value of one. */
@@ -957,6 +995,7 @@ const meetingWord = <
     | 'when_not_ready'
     | 'few_entries_ok'
     | 'answer_to_name'
+    | 'with_operator'
     | 'greet_arrivals'
     | 'wait_for_people'
     | 'room_picture',
@@ -1123,7 +1162,7 @@ const companionRoleNumber = (
 const introLinks = (document: SettingsDocument) => meetingsOf(document).networking.intro_links;
 
 /** A meeting key that holds a whole number within its limits. */
-const meetingNumber = (key: Exclude<MeetingNumberKey, 'keep_days'>): Settable<number> => ({
+const meetingNumber = (key: Exclude<MeetingNumberKey, 'keep_days' | 'guest_wait_minutes'>): Settable<number> => ({
   allowed: meetingNumberAllowed(key),
   parse: (value) => {
     const n = /^(0|[1-9][0-9]{0,3})$/.test(value) ? Number(value) : -1;
@@ -1153,6 +1192,22 @@ const meetingKeepDays: Settable<number | null> = {
     return { ...document, meetings: value === null ? rest : { ...rest, keep_days: value } };
   },
   raises: (from, to) => to !== null && (from === null || to < from),
+};
+
+/** How long a host waits for the first person (PANT-4933): `booked_end` until the invitation's end, or minutes. */
+const meetingGuestWait: Settable<number | null> = {
+  allowed: `${meetingNumberAllowed('guest_wait_minutes')}, or booked_end`,
+  parse: (value) => {
+    if (value === 'booked_end') return null;
+    const minutes = /^[1-9][0-9]{0,3}$/.test(value) ? Number(value) : -1;
+    const { min, max } = MEETING_NUMBERS.guest_wait_minutes;
+    return minutes >= min && minutes <= max ? minutes : INVALID;
+  },
+  read: (document) => meetingsOf(document).guest_wait_minutes,
+  write: (document, value) => {
+    const { guest_wait_minutes: _before, ...rest } = document.meetings ?? {};
+    return { ...document, meetings: value === null ? rest : { ...rest, guest_wait_minutes: value } };
+  },
 };
 
 /** An email address as it is stored, or INVALID. */
@@ -1779,6 +1834,11 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   } satisfies Settable<string>,
   'meetings.stance': meetingWord('stance', MEETING_STANCE.join(', '), oneOf(MEETING_STANCE)),
   'meetings.answer_to_name': meetingWord('answer_to_name', 'true or false', bool),
+  'meetings.with_operator': meetingWord(
+    'with_operator',
+    MEETING_WITH_OPERATOR.join(', '),
+    oneOf(MEETING_WITH_OPERATOR),
+  ),
   'meetings.opening_line': meetingText('opening_line', MEETING_OPENING_LINE_MAX),
   'meetings.display_name': meetingText('display_name', MEETING_DISPLAY_NAME_MAX),
   'meetings.ai_clients_may_join': meetingWord('ai_clients_may_join', 'true or false', bool),
@@ -1931,7 +1991,7 @@ const SETTABLE: Readonly<Record<string, Settable<any>>> = Object.freeze({
   ...Object.fromEntries(
     (Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => [
       `meetings.${key}`,
-      key === 'keep_days' ? meetingKeepDays : meetingNumber(key),
+      key === 'keep_days' ? meetingKeepDays : key === 'guest_wait_minutes' ? meetingGuestWait : meetingNumber(key),
     ]),
   ),
   'booking.mode': {
@@ -2410,6 +2470,7 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     { setting: 'meetings.tools', value: meetings.tools ?? 'default' },
     { setting: 'meetings.stance', value: meetings.stance },
     { setting: 'meetings.answer_to_name', value: meetings.answer_to_name },
+    { setting: 'meetings.with_operator', value: meetings.with_operator },
     { setting: 'meetings.dial_in.allowed', value: dial_in.allowed ?? 'not chosen' },
     { setting: 'meetings.dial_in.notes', value: dial_in.notes },
     {
@@ -2418,7 +2479,10 @@ function meetingRows(document: SettingsDocument): SettingsView['settings'] {
     },
     ...(Object.keys(MEETING_NUMBERS) as MeetingNumberKey[]).map((key) => ({
       setting: `meetings.${key}`,
-      value: key === 'dial_in.settle_seconds' ? dial_in.settle_seconds : (meetings[key] ?? 'keep'),
+      value:
+        key === 'dial_in.settle_seconds'
+          ? dial_in.settle_seconds
+          : (meetings[key] ?? (key === 'guest_wait_minutes' ? 'booked_end' : 'keep')),
     })),
     { setting: 'meetings.opening_line', value: meetings.opening_line ?? 'default' },
     { setting: 'meetings.display_name', value: meetings.display_name ?? 'default' },

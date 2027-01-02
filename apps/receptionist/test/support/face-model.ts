@@ -27,6 +27,13 @@ export interface FaceModelOptions {
   jawBone?: 'skin' | 'child';
   /** Upper eyelid bones, with the band of the sphere around the eyes skinned to them (needs `jawBone: 'skin'`). */
   lidBones?: boolean;
+  /**
+   * A whole figure (PANT-4482): the head on a neck and a body, with two wings, two ears and a tail of four bones,
+   * each part a copy of the sphere under a bone named for it. Not together with a jaw, eyelid or VRM option.
+   */
+  figure?: boolean;
+  /** Hair down the back of the figure's head to below its chest, carried by the head (needs `figure`). */
+  longHair?: boolean;
   /** Use the same band for eye joints instead of lids. */
   eyeBones?: boolean;
 }
@@ -44,6 +51,7 @@ export const FACE_MODEL_MORPHS = [
   'lip_funneler_lt',
 ];
 
+type Place = [number, number, number];
 const RADIUS = 0.1;
 const CENTER_Y = 0.25;
 
@@ -51,6 +59,8 @@ const CENTER_Y = 0.25;
 function delta(name: string, x: number, y: number, z: number): [number, number, number] {
   const front = z > 0.03;
   if (name.includes('jaw') && y < -0.02 && front) return [0, -0.04, 0.01];
+  // Only the lips: the chin under them stays where it is.
+  if (name.includes('vrc.v_aa') && y < -0.01 && y > -0.05 && Math.abs(x) < 0.05 && z > 0.05) return [0, -0.008, 0];
   if (name.includes('eyes_closed') && y > 0.01 && y < 0.05 && front) return [0, -0.01, -0.01];
   if (name.includes('lip_corner_puller') && y < 0 && y > -0.05 && front) return [Math.sign(x) * 0.015, 0.01, 0];
   if (name.includes('brow') && y > 0.04 && front) return [0, 0.015, 0];
@@ -269,6 +279,48 @@ export function faceModelBytes(options: FaceModelOptions = {}): Uint8Array {
         },
       },
     };
+  }
+
+  if (options.figure) {
+    // Bones by where they turn, in the model's space, and the sphere's copy each carries: its middle and size.
+    const at: Record<string, [string | undefined, Place, Place, Place]> = {
+      body: [undefined, [0, -0.2, 0], [0, -0.05, 0], [1.1, 1.5, 0.8]],
+      neck: ['body', [0, 0.08, 0], [0, 0.13, 0], [0.45, 0.6, 0.45]],
+      head: ['neck', [0, 0.16, 0], [0, CENTER_Y, 0], [1, 1, 1]],
+      wing_l: ['body', [0.08, 0.03, -0.04], [0.22, 0.08, -0.05], [1.3, 0.5, 0.15]],
+      wing_r: ['body', [-0.08, 0.03, -0.04], [-0.22, 0.08, -0.05], [1.3, 0.5, 0.15]],
+      ear_l: ['head', [0.07, 0.32, 0], [0.1, 0.38, 0], [0.25, 0.6, 0.2]],
+      ear_r: ['head', [-0.07, 0.32, 0], [-0.1, 0.38, 0], [0.25, 0.6, 0.2]],
+      ...(options.longHair ? { hair: ['head', [0, 0.3, -0.08], [0, 0, -0.08], [0.9, 2.4, 0.3]] } : {}),
+      tail_1: ['body', [0.05, -0.18, -0.08], [0.12, -0.18, -0.08], [0.6, 0.25, 0.25]],
+      tail_2: ['tail_1', [0.17, -0.18, -0.08], [0.22, -0.18, -0.08], [0.55, 0.22, 0.22]],
+      tail_3: ['tail_2', [0.27, -0.18, -0.08], [0.32, -0.18, -0.08], [0.5, 0.2, 0.2]],
+      tail_4: ['tail_3', [0.37, -0.18, -0.08], [0.41, -0.18, -0.08], [0.45, 0.25, 0.18]],
+    };
+    const names = Object.keys(at);
+    const nodes: { name: string; mesh?: number; children?: number[]; translation?: Place; scale?: Place }[] = [
+      { name: 'root', children: [1] },
+    ];
+    for (const name of names) {
+      const [parent, pivot] = at[name] as (typeof at)[string];
+      const from = parent ? (at[parent]?.[1] ?? [0, 0, 0]) : [0, 0, 0];
+      nodes.push({ name, translation: pivot.map((v, k) => v - (from[k] ?? 0)) as Place, children: [] });
+    }
+    names.forEach((name, i) => {
+      const [parent, pivot, middle, scale] = at[name] as (typeof at)[string];
+      if (parent) nodes[names.indexOf(parent) + 1]?.children?.push(i + 1);
+      const center = [0, CENTER_Y, 0];
+      nodes[i + 1]?.children?.push(nodes.length);
+      nodes.push({
+        name: name === 'head' ? 'face' : `${name}_mesh`,
+        mesh: name === 'head' ? 0 : 1,
+        scale,
+        translation: middle.map((v, k) => v - pivot[k as 0] - (center[k] ?? 0) * (scale[k] ?? 1)) as Place,
+      });
+    });
+    gltf.nodes = nodes;
+    // The other parts are plain: the face shapes belong to the head.
+    (gltf.meshes as unknown[]).push({ primitives: [{ attributes, indices: index, material: 0 }] });
   }
 
   if (options.json) {

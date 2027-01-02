@@ -38,6 +38,16 @@ stories:
   title: "Head and shoulders, with a background and quiet signs"
   complexity: medium
   depends_on: ["s47-states"]
+- id: s47-neutral
+  ticket: PANT-4681
+  title: "A neutral face at rest; a smile is an action"
+  complexity: low
+  depends_on: ["s47-body"]
+- id: s47-label
+  ticket: PANT-4579
+  title: "The operator's own label, exactly as written"
+  complexity: low
+  depends_on: ["s47-frame"]
 - id: s47-rate
   ticket: PANT-4486
   title: "The real frame rate, and stepping down when it drops"
@@ -50,7 +60,7 @@ stories:
   depends_on: ["s47-rate"]
 - id: s47-chip
   ticket: PANT-4488
-  title: "The hidden display uses the graphics chip, also on a small device"
+  title: "The separate display uses the graphics chip, also on a small device"
   complexity: high
   depends_on: ["s47-measure"]
 - id: s47-packages
@@ -74,6 +84,11 @@ stories:
   complexity: high
   depends_on: ["s47-bring"]
   status: dropped # characters are made elsewhere and brought in (D212)
+- id: s47-picture
+  ticket: PANT-4773
+  title: "A face drawn live from one picture"
+  complexity: high
+  depends_on: ["s47-frame"]
 - id: s47-choose
   ticket: PANT-4493
   title: "Choose and try a face in one place"

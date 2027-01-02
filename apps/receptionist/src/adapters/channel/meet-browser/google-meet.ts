@@ -16,6 +16,7 @@ import type {
   StreamingStt,
   TextMeetingMedia,
 } from '../../../contracts/meeting.js';
+import { isPresentationTile } from '../../../meetings/behaviour/commands.js';
 import type { LiveChatLine } from '../../../meetings/chat/types.js';
 import { knockDialog } from './admission.js';
 import { closeOldChrome } from './attach.js';
@@ -24,7 +25,7 @@ import { panelReader, panelWriter } from './chat.js';
 import { meetingEars } from './ears.js';
 import { describeJoinError, type JoinErrorInfo, joinFailureOf } from './join-error.js';
 import type { JoinerClock } from './joiner.js';
-import { captionReader, meetPage } from './meet-page.js';
+import { captionReader, type MeetFaceNews, meetPage } from './meet-page.js';
 import { pageSoundReader } from './page-sound.js';
 import { createRoomAllow, type RoomAllow } from './room-allow.js';
 import { roomTracker } from './rooms.js';
@@ -38,6 +39,8 @@ export interface MeetBrowser {
 
 export interface GoogleMeetCameraOptions {
   onChat?: (meetingId: string, lines: LiveChatLine[]) => Promise<void>;
+  /** Hears why the still picture is shown in place of the live face, and when the face is back (PANT-4773). */
+  onFace?: (news: MeetFaceNews) => void;
   resolveCamera?: () => Promise<MeetCameraConfig | undefined> | MeetCameraConfig | undefined;
   subscribeState?: (fn: (state: CharacterState) => void) => () => void;
   /**
@@ -109,7 +112,7 @@ const VOICED_READS = 4;
 export const UNSEEN_MS = 15_000;
 
 export function humanRoster(tiles: readonly { name: string; recorder: boolean }[]) {
-  return tiles.filter((tile) => !tile.recorder).map((tile) => tile.name);
+  return tiles.filter((tile) => !tile.recorder && !isPresentationTile(tile.name)).map((tile) => tile.name);
 }
 
 async function humanCount(
@@ -125,9 +128,11 @@ async function humanCount(
   }
   const read: unknown = await page.others().catch(() => undefined);
   const there = Array.isArray(read)
-    ? read.map((one: { name: string; recorder: boolean }) =>
-        machines?.spoke.has(one.name) ? { ...one, recorder: false } : one,
-      )
+    ? read
+        .filter((one: { name: string; recorder: boolean }) => !isPresentationTile(one.name))
+        .map((one: { name: string; recorder: boolean }) =>
+          machines?.spoke.has(one.name) ? { ...one, recorder: false } : one,
+        )
     : undefined;
   const recorded = (there ?? []).filter(({ recorder }) => recorder).map(({ name }) => name);
   const recorders = recorded.length;
@@ -162,6 +167,7 @@ export function mediaFor(
   const listeners = new Set<(line: MeetingUtterance) => void>();
   const movers = new Set<(signal: MeetingRoomSignal) => void>();
   const hearingListeners = new Set<(sample: MeetingHearingSample) => void>();
+  const captionReaders = new Set<(rows: readonly { speaker?: string; text: string }[]) => void>();
   const cameraListeners = new Set<(sending: boolean) => void>();
   /** Whether the others see its picture, as told last, and since when Meet shows none. */
   let seen = true;
@@ -350,6 +356,7 @@ export function mediaFor(
       // acts on the caption still being written, an allow only on a finished line (s20-guest-allow).
       allow?.present(sample.tiles);
       allow?.captionRows(sample.captions);
+      if (!left.aborted) for (const cb of captionReaders) cb(sample.captions);
       // Before the first count nobody listens yet: what is said meanwhile stays on the page for the next look.
       const said = waiting && first ? [] : read(sample.captions, clock.now());
       allow?.speech(said);
@@ -446,6 +453,9 @@ export function mediaFor(
     },
     onRoster(cb) {
       reportRoster = cb;
+    },
+    onCaptions(cb) {
+      captionReaders.add(cb);
     },
     ...(pictured
       ? {
@@ -655,11 +665,12 @@ export function googleMeet(
         url.origin + url.pathname,
         target.displayName,
         onWaiting,
-        camera,
+        camera && target.asWritten ? { ...camera, asWritten: true } : camera,
         heardBy && liveKit ? { client: liveKit.client } : undefined,
         copies && ((jpeg) => void copies.frame(jpeg)),
         voiceCopies && ((bytes) => void voiceCopies.chunk(bytes)),
         pictures && ((jpeg) => void pictures(jpeg)),
+        cameraOpts?.onFace,
       );
       if (left.signal.aborted) return stopped;
       if (refusal) return { state: 'refused', reason: refusal };

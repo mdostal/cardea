@@ -58,6 +58,7 @@ import {
 } from '../../character/flayr-link.js';
 import { BookingError } from '../../contracts/booking.js';
 import { CALENDAR_GRANT_FIELD, CalendarGrantError, CalendarReadError } from '../../contracts/calendar.js';
+import { REFUSED_OPERATIONS } from '../../door/routes.js';
 import type { HomePath } from '../../home/resolve.js';
 import { extendWholeSessions } from '../../home/token.js';
 import { callerOf } from '../../http/auth.js';
@@ -92,11 +93,13 @@ import {
   type ConsentKind,
   type Consents,
   createConsents,
+  GOOGLE_ELSEWHERE,
   GOOGLE_RETURN_ROUTE,
   RETURN_HEADERS,
   returnAddressOf,
   returnPage,
 } from './google-consent.js';
+import { cameThroughDoor } from './this-computer.js';
 
 export const APPROVAL_ROUTE = '/api/v1/ui/approval';
 export const MODEL_ROUTE = '/api/v1/ui/model';
@@ -509,9 +512,12 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     if (caller === undefined) return reply;
     const body = approvalBody.safeParse(request.body);
     if (!body.success) return apiError(reply, 'invalid_input');
-    if (body.data.decision === 'approve_all') return approveAll(reply, caller, body.data.ids);
+    const throughDoor = cameThroughDoor(request);
+    const doorRefusal = (name: string) =>
+      throughDoor && Object.hasOwn(REFUSED_OPERATIONS, name) ? REFUSED_OPERATIONS[name] : undefined;
+    if (body.data.decision === 'approve_all') return approveAll(reply, caller, body.data.ids, throughDoor);
     const { id, decision } = body.data;
-    if (decision === 'ask_again') return askAgain(reply, caller, id);
+    if (decision === 'ask_again') return askAgain(reply, caller, id, throughDoor);
     const pending = (await port.list()).find((one) => one.id === id);
     if (pending === undefined)
       return apiError(reply, 'invalid_input', 'It was already decided, or it ran out of time.');
@@ -522,15 +528,20 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     if (op === undefined) return apiError(reply, 'forbidden', ONLY_AT_THE_TERMINAL);
     const changed = await targetChangedSince(op, pending, { home, services });
     if (decision === 'show') {
-      const only = terminalOnly(op, input, services);
-      const calendar = only ? undefined : await calendarConsent(op, input);
-      const consent = only
-        ? undefined
-        : isGmailConnect(op, input)
-          ? googleReturn(request, id, 'gmail')
-          : calendar === undefined
-            ? undefined
-            : googleReturn(request, id, calendar.kind, calendarWizard(calendar));
+      const notHere = doorRefusal(op.name);
+      const only = notHere === undefined && terminalOnly(op, input, services);
+      const calendar = only || notHere !== undefined ? undefined : await calendarConsent(op, input);
+      const consent =
+        only || notHere !== undefined
+          ? undefined
+          : isGmailConnect(op, input)
+            ? googleReturn(request, id, 'gmail')
+            : calendar === undefined
+              ? undefined
+              : googleReturn(request, id, calendar.kind, calendarWizard(calendar));
+      // Through the page for all companies Google cannot come back: said before the button, and no key is asked.
+      const elsewhere =
+        throughDoor && consent !== undefined && !(isGmailConnect(op, input) && (await connected(input)));
       const check = { home, services };
       const outdated = await outdatedReason(op, check, input);
       return {
@@ -541,9 +552,23 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
             : ((await op.approvalDetails?.(op.input.parse(input) as never, check)) ?? []),
         ...(outdated === undefined ? {} : { outdated }),
         terminal_only: only,
+        ...(notHere === undefined ? {} : { not_here: notHere }),
         // Boxes only, never a value: a key typed here goes with Approve and is not kept with the request.
-        keys: only ? [] : await approvalKeys(op, input),
-        ...(consent === undefined ? {} : { google_consent: consent }),
+        keys: only || elsewhere || notHere !== undefined ? [] : await approvalKeys(op, input),
+        ...(consent === undefined
+          ? {}
+          : {
+              google_consent: elsewhere
+                ? {
+                    ...consent,
+                    redirect_uri: null,
+                    host: null,
+                    ready: false,
+                    register: GOOGLE_ELSEWHERE,
+                    not_here: true,
+                  }
+                : consent,
+            }),
         asked_by: pending.requester ?? null,
         // Both values, shown before Approve; Approve then says they were seen (PANT-3542).
         ...(changed === undefined
@@ -565,6 +590,8 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
         const refused = await port.refuse(id, caller.id);
         return refused.ok ? { refused: true } : apiError(reply, 'invalid_input', refused.message);
       }
+      const refusedThroughDoor = doorRefusal(op.name);
+      if (refusedThroughDoor !== undefined) return apiError(reply, 'not_through_door', refusedThroughDoor);
       if (terminalOnly(op, input, services)) return apiError(reply, 'forbidden', ONLY_AT_THE_TERMINAL);
       if (changed !== undefined && !(body.data.decision === 'approve' && body.data.changed_seen === true)) {
         return apiError(
@@ -573,6 +600,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
           `${describeTargetChange(changed)} Look at both values, then approve again; nothing changed.`,
         );
       }
+      if (throughDoor && (await asksGoogle(op, input))) return apiError(reply, 'not_through_door', GOOGLE_ELSEWHERE);
       const typed = Object.entries(body.data.decision === 'approve' ? (body.data.keys ?? {}) : {});
       const asked = await approvalKeys(op, input);
       const unknown = typed.find(([name]) => !asked.some((field) => field.name === name));
@@ -622,7 +650,12 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
    * Asks again for a change whose request ran out (PANT-3542): checked against today's settings, it becomes a
    * new pending approval that still needs approving. The old one is never applied.
    */
-  async function askAgain(reply: FastifyReply, caller: { id: string; receptionists: readonly string[] }, id: string) {
+  async function askAgain(
+    reply: FastifyReply,
+    caller: { id: string; receptionists: readonly string[] },
+    id: string,
+    throughDoor: boolean,
+  ) {
     const ranOut = (await port.ranOut()).find((one) => one.id === id);
     if (ranOut === undefined)
       return apiError(reply, 'invalid_input', 'It is not in Ran out: it was asked again already, or it is gone.');
@@ -630,6 +663,8 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     if (op === undefined) return apiError(reply, 'forbidden', ONLY_AT_THE_TERMINAL);
     const slugs = (await services.listReceptionists(home)).map((row) => row.slug);
     if (!mayDecide(caller, ranOut, op, JSON.parse(ranOut.inputJson), slugs)) return apiError(reply, 'forbidden');
+    if (throughDoor && Object.hasOwn(REFUSED_OPERATIONS, op.name))
+      return apiError(reply, 'not_through_door', REFUSED_OPERATIONS[op.name]);
     if (deciding.has(id)) return apiError(reply, 'invalid_input', 'This is being asked again now.');
     deciding.add(id);
     try {
@@ -655,6 +690,7 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
     reply: FastifyReply,
     caller: { id: string; receptionists: readonly string[] },
     ids: readonly string[],
+    throughDoor: boolean,
   ) {
     if (new Set(ids).size !== ids.length) return apiError(reply, 'invalid_input', 'An approval is ticked twice.');
     const open = await port.list();
@@ -666,9 +702,12 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
         return apiError(reply, 'invalid_input', `${id} was already decided, or it ran out of time; nothing changed.`);
       const op = ops.get(pending.operation);
       const input: unknown = JSON.parse(pending.inputJson);
-      if (op === undefined || terminalOnly(op, input, services))
-        return apiError(reply, 'forbidden', `${id}: ${ONLY_AT_THE_TERMINAL} Nothing changed.`);
+      if (op === undefined) return apiError(reply, 'forbidden', `${id}: ${ONLY_AT_THE_TERMINAL} Nothing changed.`);
       if (!mayDecide(caller, pending, op, input, slugs)) return apiError(reply, 'forbidden');
+      if (throughDoor && Object.hasOwn(REFUSED_OPERATIONS, op.name))
+        return apiError(reply, 'not_through_door', REFUSED_OPERATIONS[op.name]);
+      if (terminalOnly(op, input, services))
+        return apiError(reply, 'forbidden', `${id}: ${ONLY_AT_THE_TERMINAL} Nothing changed.`);
       if (
         (await approvalKeys(op, input)).length > 0 ||
         isGmailConnect(op, input) ||
@@ -718,6 +757,12 @@ export function registerPersonRoutes(app: FastifyInstance, deps: PersonRouteDeps
       for (const id of ids) deciding.delete(id);
     }
     return { approved: results.filter((one) => one.ok).length, results };
+  }
+
+  /** True when approving it would send the person to Google's consent page. */
+  async function asksGoogle(op: AnyOperation, input: unknown): Promise<boolean> {
+    if (isGmailConnect(op, input)) return !(await connected(input));
+    return (await calendarConsent(op, input)) !== undefined;
   }
 
   /** True when the receptionist already has this Gmail connection: approving it then asks Google nothing. */

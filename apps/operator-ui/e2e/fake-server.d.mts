@@ -10,4 +10,8 @@ export interface FakeServer {
   close(): Promise<void>;
 }
 
-export declare function startFakeServer(options?: { dist?: string }): Promise<FakeServer>;
+export declare function startFakeServer(options?: {
+  dist?: string;
+  /** Short name, business and usual name of each. */
+  receptionists?: string[][];
+}): Promise<FakeServer>;

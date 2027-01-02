@@ -1,26 +1,20 @@
-import type { Secret } from '@cardea/conversation';
 import type { Page } from 'playwright-core';
 import type { AccountStatus } from '../../../meetings/account.js';
 import type { MeetBrowser } from './google-meet.js';
 
 type Result = Omit<AccountStatus, 'checked_at'>;
-type Password = () => Promise<Secret | undefined>;
 const unknown = { status: 'unknown' } as const;
 
-// Browser-only globals for the serialized driver callbacks.
+// Browser-only globals for the serialized page callback.
 interface Field {
   dataset: Record<string, string>;
-  value: string;
   textContent: string;
   getAttribute(name: string): string | null;
-  click(): void;
-  dispatchEvent(event: Event): void;
   childElementCount: number;
   getClientRects(): { length: number };
 }
 declare const document: {
   body: { innerText: string };
-  querySelector(selector: string): Field | null;
   querySelectorAll(selector: string): Field[];
 };
 declare const location: { origin: string; pathname: string };
@@ -59,15 +53,17 @@ export function inspectAccount(expected: string) {
   return 'loading';
 }
 
-export async function driveAccount(page: Page, expected: string, password?: Password): Promise<Result> {
+/**
+ * Reads whether the profile is signed in to `expected`. It opens Google's account page and looks; it types
+ * nothing and clicks nothing. A profile is signed in by a person (D257): in its own Chrome window, or through
+ * the sign-in view on a server.
+ */
+export async function readAccount(page: Page, expected: string): Promise<Result> {
   try {
     await page.goto(
       'https://accounts.google.com/ServiceLogin?hl=en&continue=https%3A%2F%2Fmyaccount.google.com%2F%3Fhl%3Den',
       { waitUntil: 'domcontentloaded', timeout: 15000 },
     );
-    let credential: Secret | undefined;
-    let selected = false;
-    let submitted = false;
     const end = Date.now() + 30000;
     while (Date.now() < end) {
       const step = await page.evaluate(inspectAccount, expected).catch(() => 'loading' as const);
@@ -75,69 +71,12 @@ export async function driveAccount(page: Page, expected: string, password?: Pass
       if (step === 'wrong') return unknown;
       if (step === 'captcha' || step === 'phone' || step === 'code' || step === 'verify')
         return { status: 'challenge', challenge: `challenge:${step}` };
-      if (step !== 'loading' && !submitted && !credential) {
-        credential = await password?.();
-        if (!credential) return { status: 'signed_out' };
-      }
-      if ((step === 'identifier' || step === 'chooser') && !selected && !submitted) {
-        selected = true;
-        const entered = await page.evaluate(
-          ({ expected, step }) => {
-            if (location.origin !== 'https://accounts.google.com') return false;
-            if (step === 'chooser') {
-              const link = Array.from(document.querySelectorAll('[data-identifier]')).find(
-                (el) => el.dataset.identifier?.toLowerCase() === expected,
-              );
-              link?.click();
-              return !!link;
-            }
-            const field = document.querySelector('#identifierId');
-            if (!field) return false;
-            field.value = expected;
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-            document.querySelector('#identifierNext')?.click();
-            return true;
-          },
-          { expected, step },
-        );
-        if (!entered) return unknown;
-      }
-      if (step === 'password' && !submitted) {
-        if (new URL(page.url()).origin !== 'https://accounts.google.com') return unknown;
-        // Protocol debugging can log driver arguments. Never send credentials in this mode.
-        if (process.env.DEBUG || process.env.PWDEBUG) return unknown;
-        const secret = credential;
-        if (!secret) return { status: 'signed_out' };
-        submitted = true;
-        credential = undefined;
-        // Recheck the origin and account in the same synchronous task as the write.
-        await page.evaluate(
-          ({ expected, value }) => {
-            if (location.origin !== 'https://accounts.google.com') return;
-            const visible = (selector: string) =>
-              Array.from(document.querySelectorAll(selector)).filter((el) => el.getClientRects().length);
-            const marked = visible('#displayIdentifier,[data-email]')[0];
-            const shown = marked
-              ? [marked.dataset.email ?? marked.textContent]
-              : visible('body *').flatMap((el) => (el.childElementCount === 0 ? [el.textContent] : []));
-            const addresses = shown
-              .map((one) => one.trim().toLowerCase())
-              .filter((one) => /^[^@\s]+@[^@\s]+$/.test(one));
-            const field = document.querySelector('input[name=Passwd][type=password]');
-            if (!field || addresses.length === 0 || addresses.some((one) => one !== expected)) return;
-            field.value = value;
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-            document.querySelector('#passwordNext')?.click();
-          },
-          { expected, value: secret.reveal() },
-        );
-      }
-      if (submitted && step === 'password' && (await page.locator('input[name=Passwd][aria-invalid=true]').count()))
-        return { status: 'signed_out' };
+      // Google asks who it is, or for a password: nobody is signed in on this profile.
+      if (step !== 'loading') return { status: 'signed_out' };
       await page.waitForTimeout(200);
     }
   } catch {
-    /* Driver diagnostics may contain input. */
+    /* Driver diagnostics may contain page contents. */
   }
   return unknown;
 }
@@ -145,15 +84,11 @@ export async function driveAccount(page: Page, expected: string, password?: Pass
 const cache = new Map<string, { account: string; result: AccountStatus }>();
 const ttl = 6 * 60 * 60 * 1000;
 
-export function profileAccount(
-  dir: string,
-  account: string | undefined,
-  open: () => Promise<MeetBrowser>,
-  password: Password,
-) {
-  async function check(signIn: boolean, current?: MeetBrowser): Promise<AccountStatus> {
+export function profileAccount(dir: string, account: string | undefined, open: () => Promise<MeetBrowser>) {
+  /** `fresh` looks again now; otherwise an answer of the last six hours is given. */
+  async function check(fresh: boolean, current?: MeetBrowser): Promise<AccountStatus> {
     const cached = cache.get(dir);
-    if (!signIn && account && cached?.account === account && Date.now() - Date.parse(cached.result.checked_at) < ttl)
+    if (!fresh && account && cached?.account === account && Date.now() - Date.parse(cached.result.checked_at) < ttl)
       return cached.result;
     cache.delete(dir);
     let result: Result = unknown;
@@ -163,7 +98,7 @@ export function profileAccount(
         browser ??= await open();
         const tab = await browser.newPage();
         try {
-          result = await driveAccount(tab, account, signIn ? password : undefined);
+          result = await readAccount(tab, account);
         } finally {
           if (current) await tab.goto('about:blank');
           else await tab.close();
