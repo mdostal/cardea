@@ -1,6 +1,6 @@
 # Adapter keys from Portunus
 
-A server that hosts several installs can keep each install's adapter keys in that install's own Portunus vault instead of its `secrets.env`. This is optional. Without it, Cardea installs and runs alone, with `secrets.local` as always. PANT-5009; the plan and its grill are in `.pHive/pant-5009.md`.
+A server that hosts several installs can keep each install's adapter keys in that install's own Portunus vault instead of its local secrets file. This is optional. Without it, Cardea installs and runs alone, with `secrets.local` as always. PANT-5009; the plan and its grill are in `.pHive/pant-5009.md`.
 
 ## How it is turned on
 
@@ -10,7 +10,7 @@ Put a file named `secrets-portunus.json` directly in the Cardea home. Write it a
 {
   "version": 1,
   "install": "example",
-  "home": "/srv/portunus/example",
+  "home": "/var/lib/portunus/example",
   "refreshSeconds": 300,
   "fallback": "none"
 }
@@ -41,7 +41,7 @@ Remove the file and restart to go back to the local secrets file. Keys saved whi
 ## Setting up a server with several installs
 
 1. Run each install as its own operating-system user. Give each one its own Portunus home, owned by that user with mode `0700`. This is the wall: one install cannot open another's vault at all. If installs share a user, only the project check and Portunus roles (`portunus roles enforce on`, the principal is `cardea-<install>`) separate them, and the principal is self-declared. That is weaker.
-2. Create the vault: `portunus --home /srv/portunus/example reg json`.
+2. Create the vault: `portunus --home /var/lib/portunus/example reg json`.
 3. Copy in only the keys this install uses, never a whole vault. Name each `example.<encoded key>`, where the encoded key is the same name `secrets.local` uses (`CARDEA_SECRET__...`). Drop each value through standard input with `--project example`, tag where it came from (`--tags source=vault:<name>` or `source=gcp:<project>`), then `portunus state <ref> enabled`.
 4. Write `secrets-portunus.json`, run `cardea doctor`, then start the service.
 

@@ -150,7 +150,7 @@ describe('secrets backend (PANT-5009)', () => {
   });
 
   it('notes that keys come from Portunus, and for which install', async () => {
-    const home = portunusHome(JSON.stringify({ version: 1, install: 'example', home: '/srv/portunus/example' }));
+    const home = portunusHome(JSON.stringify({ version: 1, install: 'example', home: '/var/lib/portunus/example' }));
     finding(await doctor(home), 'note', /^Adapter keys: read from Portunus \(secrets\.portunus\) as install example/);
   });
 
