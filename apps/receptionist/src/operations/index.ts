@@ -1,5 +1,6 @@
 import { CHEATSHEET_OPERATIONS } from './ops/cheatsheet.js';
 import { DISPATCH_OPERATIONS } from './ops/dispatch.js';
+import { DRIVE_OPERATIONS } from './ops/drive.js';
 import { INBOUND_OPERATIONS } from './ops/inbound.js';
 import { dmConfigure, dmIntake, linkedinMarkSentOperation, linkedinPasteOperation } from './ops/linkedin.js';
 import { outreachMark, outreachUnmark } from './ops/outreach.js';
@@ -7,7 +8,6 @@ import { assignLine, fallbackLine, listLines, nameLookupLine, releaseLine } from
 import { QUARANTINE_OPERATIONS } from './ops/quarantine.js';
 import { setupApplyOperation } from './ops/setup-apply.js';
 import { SETUP_GUIDE_OPERATIONS } from './ops/setup-guide.js';
-import { DRIVE_OPERATIONS } from './ops/drive.js';
 import { SHARE_OPERATIONS } from './ops/share.js';
 import { SHARE_EXPORT_OPERATIONS } from './ops/share-export.js';
 import { THREADS_OPERATIONS } from './ops/threads.js';

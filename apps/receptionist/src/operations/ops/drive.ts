@@ -4,10 +4,10 @@
 // marked data from the `document` source (D41). Connecting opens Google's picker on this machine, so it is asked
 // at the terminal and nowhere else.
 import { z } from 'zod';
-import { CalendarGrantError } from '../../contracts/calendar.js';
-import { untrusted } from '../../control/untrusted.js';
 import { DrivePickError } from '../../adapters/drive/google/picker.js';
 import { driveIdField } from '../../adapters/drive/google/settings.js';
+import { CalendarGrantError } from '../../contracts/calendar.js';
+import { untrusted } from '../../control/untrusted.js';
 import { DriveNotConnected, DriveRefusal, type DriveServices } from '../../drive/service.js';
 import { RefusedOperationError } from '../registry.js';
 import type { Operation, OperationContext } from '../types.js';
@@ -175,7 +175,8 @@ export const driveReadOperation: Operation<typeof readInput, typeof readOutput> 
     const read = await refusing(() => drive(ctx).read(ctx.home, file_id, new AbortController().signal));
     const end = Math.min(read.text.length, from + DRIVE_READ_CHARS);
     const parts: string[] = [];
-    for (let at = Math.min(from, end); at < end; at += PART_CHARS) parts.push(read.text.slice(at, Math.min(end, at + PART_CHARS)));
+    for (let at = Math.min(from, end); at < end; at += PART_CHARS)
+      parts.push(read.text.slice(at, Math.min(end, at + PART_CHARS)));
     return {
       file_id: read.file.id,
       name: read.file.name,
@@ -191,8 +192,7 @@ const disconnectOutput = z.strictObject({ revoked: z.boolean(), next: z.string()
 
 export const driveDisconnectOperation: Operation<typeof disconnectInput, typeof disconnectOutput> = {
   name: 'drive.disconnect',
-  description:
-    "Disconnect the owner's Google Drive: give the permission up at Google and forget the chosen folders.",
+  description: "Disconnect the owner's Google Drive: give the permission up at Google and forget the chosen folders.",
   input: disconnectInput,
   output: disconnectOutput,
   surfaces: { cli: true, api: true, mcp: true },

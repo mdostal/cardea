@@ -2,12 +2,19 @@
 // operations open it, and nothing a caller talks to does. No receptionist, channel, knowledge level or in-call
 // step imports it (test/drive/caller-wall.test.ts), so what sits in the owner's folders, company records, equity
 // and spending among it, has no path to a caller.
-import type { GoogleLimits } from '../adapters/calendar/google/tokens.js';
-import { installGoogleKeys, revokeGoogleGrant } from '../adapters/calendar/google/install.js';
-import { createAccessTokens } from '../adapters/calendar/google/tokens.js';
+
 import type { GrantSeams } from '../adapters/calendar/google/grant.js';
+import { installGoogleKeys, revokeGoogleGrant } from '../adapters/calendar/google/install.js';
+import type { GoogleLimits } from '../adapters/calendar/google/tokens.js';
+import { createAccessTokens } from '../adapters/calendar/google/tokens.js';
 import { connectDrive, type DriveConnection } from '../adapters/drive/google/picker.js';
-import { createDriveReader, type DriveFile, type DriveReader, DriveRefusal, type DriveText } from '../adapters/drive/google/reader.js';
+import {
+  createDriveReader,
+  type DriveFile,
+  type DriveReader,
+  DriveRefusal,
+  type DriveText,
+} from '../adapters/drive/google/reader.js';
 import type { ChosenFolder } from '../adapters/drive/google/settings.js';
 import { driveFolders, driveGrant, removeDrive, storeDrive } from '../adapters/drive/google/store.js';
 import type { HomePath } from '../home/resolve.js';

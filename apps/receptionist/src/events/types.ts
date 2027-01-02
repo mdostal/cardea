@@ -58,6 +58,10 @@ export const UNTRUSTED_SOURCES = [
   'document',
 ] as const;
 export type UntrustedSource = (typeof UNTRUSTED_SOURCES)[number];
+/** The sources a conversation event may carry: every one but `document`, which is the owner's and never in a call. */
+export const EVENT_UNTRUSTED_SOURCES = UNTRUSTED_SOURCES.filter(
+  (source): source is Exclude<UntrustedSource, 'document'> => source !== 'document',
+);
 
 /** Free text from outside, marked as data. */
 export interface UntrustedText {

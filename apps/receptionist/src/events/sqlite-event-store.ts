@@ -4,7 +4,7 @@
 // text after a recording stop are marked `stored: false` and never reach the disk.
 import type { Store } from '../store/sqlite.js';
 import type { ConversationEvent, ConversationEventType } from './types.js';
-import { ConversationEventSchema, UNTRUSTED_SOURCES, type UntrustedSource, type UntrustedText } from './types.js';
+import { ConversationEventSchema, EVENT_UNTRUSTED_SOURCES, type UntrustedSource, type UntrustedText } from './types.js';
 
 /** An event as it is kept with its call: the session envelope (receptionist, channel) is the call's. */
 export interface CallEvent {
@@ -76,7 +76,7 @@ interface EventRow {
 }
 
 const isSource = (value: unknown): value is UntrustedSource =>
-  typeof value === 'string' && (UNTRUSTED_SOURCES as readonly string[]).includes(value);
+  typeof value === 'string' && (EVENT_UNTRUSTED_SOURCES as readonly string[]).includes(value);
 
 /** Keeps only well-formed `{ text, source, truncated }` entries from a stored envelope. */
 function readUntrusted(json: string | null): Record<string, UntrustedText> | undefined {

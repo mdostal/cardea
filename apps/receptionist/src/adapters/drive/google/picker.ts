@@ -8,7 +8,14 @@
 import type { Secret } from '@cardea/conversation';
 import { z } from 'zod';
 import { CalendarGrantError } from '../../../contracts/calendar.js';
-import { consentAddress, consentSecrets, GRANT_WAIT_MS, type GrantSeams, oneReply, redeemGrant } from '../../calendar/google/grant.js';
+import {
+  consentAddress,
+  consentSecrets,
+  GRANT_WAIT_MS,
+  type GrantSeams,
+  oneReply,
+  redeemGrant,
+} from '../../calendar/google/grant.js';
 import { revokeGoogleGrant } from '../../calendar/google/install.js';
 import { createAccessTokens, type GoogleLimits, parseAnswer } from '../../calendar/google/tokens.js';
 import { fetchIcsFeed } from '../../calendar/ics-feed/index.js';
@@ -18,7 +25,12 @@ import { type ChosenFolder, DRIVE_FILES_URL, DRIVE_SCOPES, FOLDER_MIME, isDriveI
 const PICKED_MAX = 50;
 
 /** Google's picker page for this consent: the consent address with the picker's own words. */
-export function pickerAddress(opts: { clientId: string; redirectUri: string; challenge: string; state: string }): string {
+export function pickerAddress(opts: {
+  clientId: string;
+  redirectUri: string;
+  challenge: string;
+  state: string;
+}): string {
   const address = new URL(consentAddress({ ...opts, scopes: DRIVE_SCOPES }));
   address.searchParams.set('trigger_onepick', 'true');
   address.searchParams.set('allow_multiple', 'true');
@@ -39,7 +51,12 @@ export class DrivePickError extends Error {
   }
 }
 
-const Picked = z.object({ id: z.string(), name: z.string().default(''), mimeType: z.string(), trashed: z.boolean().default(false) });
+const Picked = z.object({
+  id: z.string(),
+  name: z.string().default(''),
+  mimeType: z.string(),
+  trashed: z.boolean().default(false),
+});
 
 export interface DriveConnection {
   grant: Secret;
@@ -60,7 +77,11 @@ export async function connectDrive(
   const { state, verifier, challenge } = consentSecrets();
   const { code, redirectUri, params } = await oneReply(
     state,
-    (port) => opts.show(pickerAddress({ clientId: opts.clientId, redirectUri: `http://127.0.0.1:${port}`, challenge, state }), port),
+    (port) =>
+      opts.show(
+        pickerAddress({ clientId: opts.clientId, redirectUri: `http://127.0.0.1:${port}`, challenge, state }),
+        port,
+      ),
     opts.waitMs ?? GRANT_WAIT_MS,
     opts.signal,
   );

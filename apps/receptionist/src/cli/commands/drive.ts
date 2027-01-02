@@ -16,7 +16,8 @@ export function printDriveRead(output: unknown): string {
   const read = output as { parts: string[]; next_from: number | null; truncated: boolean; file_id: string };
   const text = read.parts.join('');
   const lines = (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n');
-  if (read.next_from !== null) lines.push('', `More: cardea drive read ${inert(read.file_id)} --from ${read.next_from}`);
+  if (read.next_from !== null)
+    lines.push('', `More: cardea drive read ${inert(read.file_id)} --from ${read.next_from}`);
   else if (read.truncated) lines.push('', 'The file is longer than Cardea reads; the rest is left out.');
   return `${lines.map(inert).join('\n')}\n`;
 }
@@ -42,7 +43,14 @@ export function registerCommands(program: Command): void {
   registerOperationCommand(drive, driveReadOperation, {
     name: 'read',
     arguments: [{ name: 'file-id', field: 'file_id', description: 'the file id from cardea drive files' }],
-    options: [{ flags: '--from <n>', field: 'from', description: 'the character to start at', parse: (value: string) => Number(value) }],
+    options: [
+      {
+        flags: '--from <n>',
+        field: 'from',
+        description: 'the character to start at',
+        parse: (value: string) => Number(value),
+      },
+    ],
     print: printDriveRead,
     envelopeJson: true,
   });

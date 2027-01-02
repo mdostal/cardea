@@ -227,7 +227,9 @@ export function createDriveReader(opts: {
       if (folder === undefined) throw new DriveRefusal('outside');
       const exportAs = EXPORTED[file.mimeType];
       if (exportAs === undefined && !isPlainText(file.mimeType)) throw new DriveRefusal('kind');
-      const url = new URL(exportAs === undefined ? `${DRIVE_FILES_URL}/${file.id}` : `${DRIVE_FILES_URL}/${file.id}/export`);
+      const url = new URL(
+        exportAs === undefined ? `${DRIVE_FILES_URL}/${file.id}` : `${DRIVE_FILES_URL}/${file.id}/export`,
+      );
       url.search = new URLSearchParams(
         exportAs === undefined ? { alt: 'media', supportsAllDrives: 'true' } : { mimeType: exportAs },
       ).toString();

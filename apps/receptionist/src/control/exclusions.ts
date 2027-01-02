@@ -200,7 +200,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_cli_or_api:
       "Google's picker answers a listener on the machine that opened it, and the choice of what Cardea may read is the owner's, made at the terminal; the API can still see and end the connection with drive.status and drive.disconnect",
     why_not_mcp:
-      'which of the owner\'s files Cardea may read is chosen by a person; an AI client could be misled into widening it',
+      "which of the owner's files Cardea may read is chosen by a person; an AI client could be misled into widening it",
   },
   {
     // s7-recording-playback: the operator UI plays it through GET /api/v1/calls/:slug/:id/recording instead.
