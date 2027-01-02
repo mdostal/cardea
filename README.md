@@ -232,9 +232,30 @@ docker stop cardea                               # SIGTERM stops the service
 
 If a port must be published, publish it only to the host's loopback, as `-p 127.0.0.1:8752:8752`, never to every address.
 
+### Published image
+
+Each release has an image for amd64 and arm64 at `ghcr.io/mdostal/cardea:<version>`, where the tag is the release version (`cardea version` inside prints the same). The release also carries `compose.yaml`, which runs it the hardened way above. On a Linux machine with Docker, in the directory of that file:
+
+```sh
+docker compose up -d                       # pulls ghcr.io/mdostal/cardea:0.1.3, sets up the volume once, starts
+docker compose exec cardea cardea ui pair  # prints the one-time sign-in code
+```
+
+Then open <http://127.0.0.1:8752/ui/> and enter the code. The port is published to the machine's loopback only. `docker compose exec cardea cardea <command>` runs any other command, and `docker compose down` stops it (the volume `cardea-data` stays). Change the brand and the blurb in `compose.yaml` before the first start, or later in the operator page.
+
+The release files `cardea-image-<version>.txt` and `.txt.sig` name the image by digest, signed with the release key. To check them, and then run exactly that image:
+
+```sh
+base64 -d cardea-image-0.1.3.txt.sig > image.sig
+openssl pkeyutl -verify -pubin -inkey release-keys/cardea-1.pem -rawin -in cardea-image-0.1.3.txt -sigfile image.sig
+cat cardea-image-0.1.3.txt                 # cardea image 0.1.3 ghcr.io/mdostal/cardea@sha256:...
+```
+
+To release an image, `npm run container:release -- v0.1.3` builds the tag's files for both processors into `cardea-image-0.1.3.oci.tar` and checks that this machine's image prints `0.1.3`; nothing is pushed. It needs a buildx builder that builds both processors. Only the owner pushes, once the registry name is approved: `npm run container:release -- v0.1.3 --push --key <release-key.pem>`, then attach `compose.yaml` and the two `cardea-image-0.1.3.txt*` files to the release. The image name is set in `scripts/container-image.mjs` only.
+
 ### Container check
 
-`npm run container:check` (`scripts/container-check`) builds the image and runs it the way shown above, against a fresh named volume, then checks from inside the container: the health check command succeeds when run through `exec`, `/api/v1/status` answers 401 without the operator token and 200 with it, the service runs as uid `10001` with every capability dropped, no privilege gain, a read-only root and no published port, `/data` belongs to `10001` with `0700` directories and `0600` files, `.env*`, `.git` and the planning folder are absent from the image, and the operator token created by `init` appears in no image layer, history entry or image config. It never prints the token. The container, the volume and the test image are removed afterwards, also when a check fails. The last line reports the build and run time in seconds.
+`npm run container:check` (`scripts/container-check`) builds the image and runs it the way shown above, against a fresh named volume, then checks from inside the container: the health check command succeeds when run through `exec`, `/api/v1/status` answers 401 without the operator token and 200 with it, the service runs as uid `10001` with every capability dropped, no privilege gain, a read-only root and no published port, `/data` belongs to `10001` with `0700` directories and `0600` files, `/ui/` serves the built operator page, `cardea version` equals the version in `package.json`, `.env*`, `.git` and the planning folder are absent from the image, and the operator token created by `init` appears in no image layer, history entry or image config. It never prints the token. The container, the volume and the test image are removed afterwards, also when a check fails. The last line reports the build and run time in seconds.
 
 `scripts/verify` runs it after the smoke steps. It uses `CARDEA_CONTAINER_ENGINE` when set, otherwise `docker`, otherwise `podman`. When no engine answers, verify and the gate summary report `container-check` as SKIP. The step is optional by default. Set `CARDEA_REQUIRE_CONTAINER=1` when container proof is required, in which case a skip prevents a gate pass. `CARDEA_CONTAINER_ENGINE=none` forces the skip.
 

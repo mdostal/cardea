@@ -26,6 +26,10 @@ stories:
   title: The install line takes the newest signed release and refuses anything else
   complexity: medium
   depends_on: []
+- id: s31-container-image
+  title: Each release has a signed container image, started by one documented command
+  complexity: medium
+  depends_on: []
 - id: s31-mac-app
   title: Install Cardea on a Mac by double-click
   complexity: high

@@ -1,0 +1,57 @@
+id: s31-container-image
+epic: cardea-s31-launch
+title: Each release has a signed container image, started by one documented command
+status: in_review
+waits_for: live-container-image
+ticket: PANT-5039
+proof:
+- test/scripts/container-release.test.ts
+- apps/receptionist/test/container/dockerfile.test.ts
+- test/scripts/release-archive.test.ts
+complexity: medium
+methodology: bdd
+depends_on: []
+description: 'The image built from the Dockerfile is published for amd64 and arm64 with each release, tagged with the release version, with a compose file and a README section. The image also builds and serves the operator page. scripts/container-release.mjs builds the files of a release tag for both processors and checks the image prints the tag''s version; it pushes only with --push, which is the owner''s step once the registry name is approved. It writes one line naming the image by digest and, with the release key, its Ed25519 signature. The image name lives in scripts/container-image.mjs only. The installers do not change.'
+acceptance_criteria:
+- Given the release's compose.yaml on a clean Linux machine, when `docker compose up -d` runs, then the published image starts and http://127.0.0.1:8752/ui/ opens the operator page.
+- Given a release tag, then the image's tag, its version label and `cardea version` inside are the release version.
+- Given container-release without --push, then both processors are built into a local file and nothing is sent anywhere.
+- Given the signed image line, then the release key's public half in release-keys/ verifies it.
+- Given the image name changes, then it changes in scripts/container-image.mjs and the test fails until compose.yaml and the README follow.
+test_plan:
+- test/scripts/container-release.test.ts checks the name, the compose hardening, the loopback port and the build arguments.
+- The Dockerfile test checks the operator page is built and copied into the runtime stage.
+- npm run container:check builds the image and checks from inside that /ui/ serves the built page and the version matches.
+- The live check live-container-image on a clean Linux machine after the owner pushes.
+steps:
+- id: implement
+  description: Dockerfile, compose file, release script, README
+  agent: developer
+- id: review
+  description: Review against the criteria and the trust rules
+  agent: reviewer
+  depends_on:
+  - implement
+context:
+  key_files:
+  - path: Dockerfile
+    purpose: The image
+  - path: scripts/release-sign.mjs
+    purpose: How a release is signed
+files_to_modify:
+- file: Dockerfile
+  change: Build and copy the operator page
+- file: README.md
+  change: Published image section
+files_to_create:
+- compose.yaml
+- scripts/container-release.mjs
+- scripts/container-image.mjs
+cross_cutting:
+- concern: documentation
+  action: The README changes in the same pull request.
+- concern: generic-core
+  action: No real name, number, address or company; no private system named.
+metric:
+  applies: false
+  justification: Proved by its own tests and the live check; Cardea sends no usage data home.
