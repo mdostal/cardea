@@ -4,9 +4,9 @@ title: The install line takes the newest signed release and refuses anything els
 status: done
 ticket: PANT-3694
 proof:
-- test/scripts/install-release.test.ts
+- cardea-ops:test/installers/install-release.test.ts
 - cardea-ops:test/scripts/release-files.test.ts
-- test/scripts/install.test.ts
+- cardea-ops:test/installers/install.test.ts
 complexity: medium
 methodology: bdd
 depends_on: []

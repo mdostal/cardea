@@ -422,7 +422,7 @@ describe('update.auto', () => {
   );
 });
 
-it('a release is made ready as scripts/install does it: whole, or without a compiler when it is compiled already', () => {
+it('a release is made ready as the installer does it: whole, or without a compiler when it is compiled already', () => {
   const script = nodeBuildScript('/opt/node24/bin');
   expect(script).toContain('if [ -f prebuilt.json ]; then set -- --omit=dev; else set --; fi');
   expect(script).toContain('npm ci "$@" --ignore-scripts');
@@ -433,5 +433,4 @@ it('a release is made ready as scripts/install does it: whole, or without a comp
   };
   expect(root.scripts.build).toBe('node scripts/build.mjs');
   expect(root.scripts.compile).toContain('@cardea/operator-ui');
-  expect(readFileSync(join(import.meta.dirname, '../../../../scripts/install'), 'utf8')).toContain('npm run -s build');
 });

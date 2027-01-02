@@ -8,7 +8,7 @@ Nothing on this page happens in secret, and nothing is sent to the makers of Car
 
 ## What the installer writes
 
-`scripts/install` runs as you, never as root, and refuses to run with `sudo`. Its first lines list the same things.
+The installer is the file `install` of each [release](https://github.com/mdostal/cardea/releases); it is not in this repository or its download. It runs as you, never as root, and refuses to run with `sudo`. Its first lines list the same things.
 
 | What | Where | How to undo |
 | --- | --- | --- |
@@ -42,12 +42,12 @@ Each of these is one pinned version. The download is checked against a SHA-256 w
 
 | What | When | Pinned in | Kept in |
 | --- | --- | --- | --- |
-| Node | By the installers, when the machine has no Node 24.15 or newer | `scripts/install`, `scripts/install-server` | The program folder |
+| Node | By the installers, when the machine has no Node 24.15 or newer | The release files `install` and `install-server` | The program folder |
 | cloudflared | When you choose the quick tunnel for your public address | `apps/receptionist/src/tunnel/pins.ts` | `tools/` in the instance home |
 | Tailscale's command-line client (Linux) | When you choose Tailscale for a private or fixed address and none is installed | `apps/receptionist/src/operator-address/pins.ts` | `tools/` in the instance home |
 | livekit-server | `cardea talk --voice` with the local voice runtime, first use | `apps/receptionist/src/adapters/voice-runtime/livekit/pins.ts` | `tools/` in the instance home |
 | Google Chrome Stable (Linux) | `cardea setup chrome`, for the meeting browser | `apps/receptionist/src/adapters/channel/meet-browser/pins.ts` | The instance home; unpacked, not installed system-wide |
-| Caddy | By the server installer | `scripts/install-server` | `/usr/local/lib/cardea-server` |
+| Caddy | By the server installer | The release file `install-server` | `/usr/local/lib/cardea-server` |
 
 `npm ci` in every documented install passes `--ignore-scripts`, and `.npmrc` sets it for a plain `npm install`, so no dependency runs code at install time.
 
@@ -67,7 +67,7 @@ These happen only when you ask Cardea to move to a server, and they use your own
 | --- | --- | --- |
 | Runs commands on your server over SSH, and the installer there | `apps/receptionist/src/where/host.ts`, `install-on-server.ts`, `move.ts` | Batch mode, so nothing is typed into a prompt; the host name is checked against a fixed pattern and passed as an argument, never as shell text. No key or token is copied: the packed install leaves the secrets file out and the server makes its own token |
 | Puts your SSH public key on a server you rent | `apps/receptionist/src/where/operator-key.ts`, used by `adapters/host/*.ts` | You give it: the public key line, or the file that holds it. Cardea looks for no key itself. The text must be one Ed25519 public key line or nothing is sent. For a server you already have, `ssh-copy-id` installs a key and chooses it as OpenSSH does (`where/bootstrap.ts`) |
-| The server installer | `scripts/install-server` | Run by you, as root, on your own server. Its first lines list the users, files, services and the firewall table it adds. `sudo cardea-server uninstall` removes them and keeps your data; `--delete-data` removes that too |
+| The server installer | The release file `install-server`; `cardea where move` fetches it and checks its SHA-256 against `release-files.sha256` before it is copied to the server | Run by you, as root, on your own server. Its first lines list the users, files, services and the firewall table it adds. `sudo cardea-server uninstall` removes them and keeps your data; `--delete-data` removes that too |
 
 ## The meeting browser
 

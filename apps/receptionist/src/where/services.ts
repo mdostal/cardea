@@ -2,9 +2,8 @@
 // move to the operator's own server and the check call of a local model. The composition root gives
 // the real shells; tests give fakes, so no test starts a service or reaches a host.
 
-import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { LlmAdapter, Registry } from '@cardea/conversation';
 import { digitalocean } from '../adapters/host/digitalocean.js';
@@ -22,8 +21,17 @@ import type { Slug } from '../store/slug.js';
 import { type Run, terminal } from './bootstrap.js';
 import { type HostShell, inertShell, localShell, sshShell } from './host.js';
 import { type InstallOnServerInput, type InstallOnServerResult, installOnServer } from './install-on-server.js';
-import { checkoutRoot, gitArchive, type MoveDeps, type MoveInput, type MoveResult, moveReceptionist } from './move.js';
+import {
+  checkoutRoot,
+  gitArchive,
+  type MoveDeps,
+  MoveError,
+  type MoveInput,
+  type MoveResult,
+  moveReceptionist,
+} from './move.js';
 import { type PortFree, portFree } from './port-free.js';
+import { ReleaseFileError, type ReleaseFileName, releaseFile } from './release-files.js';
 import {
   type CardeaUnitFile,
   cardeaUnitFiles,
@@ -74,7 +82,7 @@ export interface WhereServices {
   ionos?: HostAdapter;
   vultr?: HostAdapter;
   digitalocean?: HostAdapter;
-  /** Makes a rented server one that answers calls, as scripts/install-server does (where/install-on-server.ts). */
+  /** Makes a rented server one that answers calls, as the server installer does (where/install-on-server.ts). */
   installOnServer(home: HomePath, input: InstallOnServerInput): Promise<InstallOnServerResult>;
   /** The Cardea user service of this machine, or null when there is none. */
   serviceState(home: HomePath): Promise<ServiceView | null>;
@@ -101,7 +109,7 @@ export interface WhereServices {
   unpack: WholeInstall['unpack'];
   /** This install answers its numbers from now on. */
   answer: WholeInstall['answer'];
-  /** What scripts/install-server wrote about this server; undefined on any other machine. */
+  /** What the server installer wrote about this server; undefined on any other machine. */
   server(): ServerFacts | undefined;
   /** Times the receptionist's model when it runs on this machine. */
   checkModel(home: HomePath, slug: Slug): Promise<ModelCheckResult>;
@@ -115,8 +123,14 @@ export interface WhereDeps {
   digitalocean?: HostAdapter;
   /** Runs a program at the person's terminal; default `terminal`, none under CARDEA_TEST. */
   terminal?: Run;
-  /** The bytes of scripts/install-server; default the checkout's own. */
+  /** The bytes of the server installer; default the release file of this version, checked (where/release-files.ts). */
   installer?(): Promise<Uint8Array>;
+  /** The bytes of the release's `install`, which the server installer runs; default as `installer`. */
+  programInstaller?(): Promise<Uint8Array>;
+  /** The folder of this home's local update feed, when its releases come from a folder. */
+  releaseFolder?(home: HomePath): Promise<string | undefined>;
+  /** Fetches a release file; default `fetch`. */
+  fetchImpl?: typeof fetch;
   /** Shows each step of the install as it happens; default standard error at a terminal. */
   say?(line: string): void;
   /** This machine; default `localShell()`. */
@@ -278,11 +292,27 @@ export function createWhereServices(deps: WhereDeps): WhereServices {
     installOnServer(home, input) {
       // A private repository has no published release to download: CARDEA_SERVER_RELEASE names one (its .sig beside it).
       const release = env.CARDEA_SERVER_RELEASE;
+      // The installers are release files of their own, used only when they are the ones this release names.
+      const fromRelease = async (name: ReleaseFileName): Promise<Uint8Array> => {
+        const feed = await deps.releaseFolder?.(home);
+        try {
+          return await releaseFile(name, {
+            root: deps.root ?? checkoutRoot(),
+            version: deps.version,
+            folders: [...(release ? [dirname(release)] : []), ...(feed ? [feed] : [])],
+            ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
+          });
+        } catch (error) {
+          if (error instanceof ReleaseFileError) throw new MoveError(error.message);
+          throw error;
+        }
+      };
       return installOnServer(home, input, {
         ssh,
         local,
         terminal: deps.terminal ?? (testing ? () => false : terminal),
-        installer: deps.installer ?? (() => readFile(join(deps.root ?? checkoutRoot(), 'scripts', 'install-server'))),
+        installer: deps.installer ?? (() => fromRelease('install-server')),
+        programInstaller: deps.programInstaller ?? (() => fromRelease('install')),
         ...(release ? { release } : {}),
         ...(deps.adapters ? { adapters: deps.adapters } : {}),
         say:

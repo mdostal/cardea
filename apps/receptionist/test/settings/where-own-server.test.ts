@@ -2,7 +2,9 @@
 // approves at the terminal; then Cardea is installed and started there, the settings arrive, no secret
 // crosses in clear, and the operator listener's address is printed. The server is a fake SSH host whose
 // disk is a folder in the test's scratch space; `cardea where receive` runs there for real.
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { Secret } from '@cardea/conversation';
@@ -15,14 +17,14 @@ import { systemdUnit, userService } from '../../src/service-manager/index.js';
 import type { Slug } from '../../src/store/slug.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { SERVICE_UNIT, UNIT_FILES } from '../../src/where/service.js';
-import { createWhereServices } from '../../src/where/services.js';
+import { createWhereServices, type WhereDeps } from '../../src/where/services.js';
 import { type FakeHost, fakeHost } from '../support/fake-host.js';
 import { fakeOvh, KEYS, service } from '../support/fake-ovh.js';
 import { SECRETS_FILE } from '../support/secrets-file.js';
 import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
 import { fakeServer, SERVER, whereHome } from './where-harness.js';
 
-/** What the test hands over as scripts/install-server. */
+/** What the test hands over as the server installer. */
 const INSTALLER = '#!/usr/bin/env bash\n# install-server (test)\n';
 /** An invented carrier key, typed at setup on this machine; it must never reach the server. */
 const HANDED = 'test-account-key-0000-never-on-the-server';
@@ -443,6 +445,123 @@ describe('PANT-3022 host rental', () => {
     expect((await serverRows(remote.home)).map((r) => r.slug)).toEqual(['studio']);
     expect(remote.host.everything()).not.toContain(HANDED);
   });
+  // D262: the installers are release files of their own. The move takes them from the folder of the release
+  // archive or of a local update feed, or from the release's download, and only when they are the named files.
+  describe('the installers of a release', () => {
+    const SERVER_INSTALLER = '#!/usr/bin/env bash\n# install-server of the release (test)\n';
+    const PROGRAM_INSTALLER = '#!/usr/bin/env bash\n# install of the release (test)\n';
+    const hex = (text: string) => createHash('sha256').update(text).digest('hex');
+    const sent = (remote: ReturnType<typeof fakeServer>, file: string) => {
+      const call = remote.host.calls.find((c) => c.argv.join(' ').endsWith(`cat > ${file}`));
+      return call === undefined ? undefined : Buffer.from(call.input ?? []).toString();
+    };
+
+    /** A program folder that names the two installers, and a folder that holds files under their names. */
+    function release(files: { server?: string; program?: string }) {
+      const root = mkdtempSync(join(tmpdir(), 'cardea-program-'));
+      writeFileSync(
+        join(root, 'release-files.sha256'),
+        `${hex(PROGRAM_INSTALLER)}  install\n${hex(SERVER_INSTALLER)}  install-server\n`,
+      );
+      const folder = mkdtempSync(join(tmpdir(), 'cardea-feed-'));
+      if (files.server !== undefined) writeFileSync(join(folder, 'install-server'), files.server);
+      if (files.program !== undefined) writeFileSync(join(folder, 'install'), files.program);
+      return { root, folder };
+    }
+
+    async function homeWith(deps: Partial<WhereDeps>, remote: ReturnType<typeof fakeServer>, env = {}) {
+      const h = whereHome();
+      const made = await h.services.initInstance(
+        h.home,
+        request(alphaAnswers('studio'), { [ACCOUNT_KEY]: Secret.of(HANDED) }),
+      );
+      expect(made).toMatchObject({ ok: true });
+      const where = createWhereServices({
+        local: h.local,
+        ssh: () => remote.host,
+        adapters: h.mechanism.registry,
+        version: '9.9.9',
+        terminal: () => true,
+        env,
+        fetchImpl: (async () => {
+          throw new Error('nothing may be downloaded in this test');
+        }) as unknown as typeof fetch,
+        ...deps,
+      });
+      return { h, where };
+    }
+    const move = { slug: 'studio' as Slug, host: SERVER, address: 'calls.example.org' };
+
+    it('moves to a server with the server installer of a local update feed, when it is the named file', async () => {
+      const remote = fakeServer();
+      const files = release({ server: SERVER_INSTALLER });
+      const { h, where } = await homeWith({ root: files.root, releaseFolder: async () => files.folder }, remote);
+      const done = await where.installOnServer(h.home, move);
+      expect(done.lines[1]).toBe(`2/6 Copying the server installer to ${SERVER}.`);
+      expect(sent(remote, 'install-server')).toBe(SERVER_INSTALLER);
+      // No release archive was handed over, so the server fetches its own release and its installer.
+      expect(sent(remote, 'install')).toBeUndefined();
+      expect((await serverRows(remote.home)).map((r) => r.slug)).toEqual(['studio']);
+    });
+
+    it('hands over a release archive with its signature and its install file, all from one folder', async () => {
+      const remote = fakeServer();
+      const files = release({ server: SERVER_INSTALLER, program: PROGRAM_INSTALLER });
+      const archive = join(files.folder, 'cardea-9.9.9.tar.gz');
+      writeFileSync(archive, 'the archive');
+      writeFileSync(`${archive}.sig`, 'its signature');
+      const { h, where } = await homeWith({ root: files.root }, remote, { CARDEA_SERVER_RELEASE: archive });
+      await where.installOnServer(h.home, move);
+      expect(sent(remote, 'install-server')).toBe(SERVER_INSTALLER);
+      expect(sent(remote, 'install')).toBe(PROGRAM_INSTALLER);
+      const ran = remote.host.calls.find((call) => call.argv.join(' ').includes('sudo -n bash install-server'));
+      expect(ran?.argv.slice(-2)).toEqual(['--from', 'cardea-9.9.9.tar.gz']);
+    });
+
+    it('refuses an installer that is not the one this release names, and copies nothing to the server', async () => {
+      for (const files of [
+        release({ server: `${SERVER_INSTALLER}echo changed\n` }),
+        release({ server: SERVER_INSTALLER, program: 'another install\n' }),
+      ]) {
+        const remote = fakeServer();
+        const archive = join(files.folder, 'cardea-9.9.9.tar.gz');
+        writeFileSync(archive, 'the archive');
+        writeFileSync(`${archive}.sig`, 'its signature');
+        const { h, where } = await homeWith({ root: files.root }, remote, { CARDEA_SERVER_RELEASE: archive });
+        await expect(where.installOnServer(h.home, move)).rejects.toThrow(
+          /is not the install(-server)? of Cardea 9\.9\.9: its SHA-256 differs from the one this release names\. It was not used\./,
+        );
+        expect(remote.host.calls.some((call) => call.argv.join(' ').includes('sudo -n bash install-server'))).toBe(
+          false,
+        );
+        expect(sent(remote, 'install-server')).toBeUndefined();
+        expect(sent(remote, 'install')).toBeUndefined();
+        expect(remote.host.calls.some((call) => call.argv.includes('cardea-9.9.9.tar.gz'))).toBe(false);
+        expect(remote.host.calls.some((call) => call.argv.join(' ').includes('where receive'))).toBe(false);
+      }
+    });
+
+    it('downloads the server installer of the running version when no folder has it, and checks it the same', async () => {
+      const files = release({});
+      const asked: string[] = [];
+      const serve = (body: string) =>
+        (async (input: string | URL | Request) => {
+          asked.push(String(input instanceof Request ? input.url : input));
+          return new Response(body);
+        }) as typeof fetch;
+      const good = fakeServer();
+      const first = await homeWith({ root: files.root, fetchImpl: serve(SERVER_INSTALLER) }, good);
+      await first.where.installOnServer(first.h.home, move);
+      expect(asked).toEqual(['https://github.com/mdostal/cardea/releases/download/v9.9.9/install-server']);
+      expect(sent(good, 'install-server')).toBe(SERVER_INSTALLER);
+
+      const bad = fakeServer();
+      const second = await homeWith({ root: files.root, fetchImpl: serve('not the installer\n') }, bad);
+      await expect(second.where.installOnServer(second.h.home, move)).rejects.toThrow(/It was not used\./);
+      expect(sent(bad, 'install-server')).toBeUndefined();
+    });
+  });
+
   it('an install that finds no published release says how to give one and install by hand (PANT-3688)', async () => {
     const remote = fakeServer({ installFails: 'found no published release at https://github.com/mdostal/cardea' });
     const h = whereHome();

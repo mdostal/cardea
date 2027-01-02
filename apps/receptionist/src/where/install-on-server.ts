@@ -1,8 +1,9 @@
 // A rented server made into one that answers calls (PANT-3688): what an operator does by hand with
-// scripts/install-server (docs/install-server.md), done for them right after the order, each step shown.
+// the server installer (docs/install-server.md), done for them right after the order, each step shown.
 //
 //   1. log in once and put this machine's SSH key there (OpenSSH asks the fingerprint and password);
-//   2. copy scripts/install-server there, and a release archive with its signature when one is given;
+//   2. copy the server installer there, and a release archive with its signature and its `install` file when
+//      one is given (both installers are release files, checked against the list this release names);
 //   3. run it: Cardea as its own user started at boot, Caddy with a certificate, a firewall, signed updates;
 //   4. copy the receptionist there without secrets and take it in with `cardea where receive`;
 //   5. name the web address there: `cardea public-address set` asks the person to approve it (D41);
@@ -52,8 +53,10 @@ export interface InstallOnServerDeps {
   /** This machine, for `tar`. */
   local: HostShell;
   adapters?: Registry;
-  /** The bytes of scripts/install-server. */
+  /** The bytes of the server installer, already checked. */
   installer(): Promise<Uint8Array>;
+  /** The bytes of the release's `install`, already checked; copied beside a release archive that is handed over. */
+  programInstaller?(): Promise<Uint8Array>;
   /** A release archive on this machine (its `.sig` beside it), for a repository with no published release. */
   release?: string;
   /** Runs a program at the person's terminal: the first login and the approval of the web name. */
@@ -64,7 +67,7 @@ export interface InstallOnServerDeps {
 
 /** How to finish by hand when a step stopped: docs/install-server.md, then the web name and its check. */
 export function byHand(host: string, address: string): string {
-  return `Copy scripts/install-server to ${host} and run sudo bash install-server there (docs/install-server.md), then ssh -t ${host} sudo cardea public-address set ${address} and ssh -t ${host} sudo cardea public-address check.`;
+  return `Copy the install-server file of your release to ${host} and run sudo bash install-server there (docs/install-server.md), then ssh -t ${host} sudo cardea public-address set ${address} and ssh -t ${host} sudo cardea public-address check.`;
 }
 
 interface CheckView {
@@ -107,8 +110,12 @@ export async function installOnServer(
   const shell = deps.ssh(host);
 
   // 2. The installer, and the release it installs when there is no published one to download.
-  say(`2/6 Copying scripts/install-server to ${host}.`);
-  await step(shell, 'copying install-server', ['sh', '-c', 'umask 077; cat > install-server'], await deps.installer());
+  say(`2/6 Copying the server installer to ${host}.`);
+  // Both installers are in hand, and checked, before anything is copied: a wrong one leaves the server untouched.
+  const installer = await deps.installer();
+  const programInstaller =
+    deps.release !== undefined && deps.programInstaller !== undefined ? await deps.programInstaller() : undefined;
+  await step(shell, 'copying install-server', ['sh', '-c', 'umask 077; cat > install-server'], installer);
   const from: string[] = [];
   if (deps.release !== undefined) {
     const name = basename(deps.release);
@@ -123,6 +130,11 @@ export async function installOnServer(
         throw new MoveError(`Could not read ${file}: a release archive needs its .sig beside it.`);
       }
       await step(shell, what, ['sh', '-c', 'umask 077; cat > "$1"', 'sh', basename(file)], bytes);
+    }
+    // The server installer runs the release's own `install`; it takes the copy beside the archive and checks it
+    // against the list inside the signed archive, so the server downloads nothing for it.
+    if (programInstaller !== undefined) {
+      await step(shell, 'copying install', ['sh', '-c', 'umask 077; cat > install'], programInstaller);
     }
     from.push('--from', name);
   }
