@@ -316,6 +316,11 @@ export function shellTarget(plan: TargetPlan): UpdateTarget {
           `(cd "$h" && find . ${DATABASES} -print) > "$k/files"`,
           '(cd "$h" && tar -cf - -T -) < "$k/files" > "$k/data.tar"',
           'if [ -n "$q" ] && [ -f "$q" ]; then grep "^Image=" "$q" > "$k/image" || true; fi',
+          // Compare the stopped home with a fresh extraction before allowing any migration.
+          'mkdir -m 700 "$k/check"',
+          'tar -xpf "$k/data.tar" -C "$k/check"',
+          'while IFS= read -r f; do cmp "$h/$f" "$k/check/$f" || exit 1; done < "$k/files"',
+          'rm -rf "$k/check"',
           ': > "$k/pending"',
         ].join('\n'),
       );

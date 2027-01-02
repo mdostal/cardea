@@ -83,6 +83,10 @@ if (compiled) {
     const npm = (...argv) => execFileSync('npm', argv, { cwd: work, stdio: ['ignore', 'inherit', 'inherit'] });
     process.stdout.write(`Compiling ${tag}.\n`);
     npm('ci', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error');
+    if (existsSync(join(work, 'update.config.json'))) {
+      const { stageUpdater } = await import('./stage-updater.mjs');
+      stageUpdater(work, process.env.CARDEA_UPDATER_CORE);
+    }
     npm('run', '-s', 'compile');
     // What only a developer reads, and what would tell the compiler that there is nothing to do.
     for (const file of readdirSync(work, { recursive: true, encoding: 'utf8' }))

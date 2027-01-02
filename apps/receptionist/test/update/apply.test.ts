@@ -6,7 +6,7 @@
 // by the next run: forward once the new version answers, else back, never restoring the databases twice
 // and setting newer ones aside; recovery waits for a live call like an update does.
 import { execFileSync } from 'node:child_process';
-import { generateKeyPairSync, type KeyObject, sign } from 'node:crypto';
+import { createHash, generateKeyPairSync, type KeyObject, sign } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -22,6 +22,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyUpdate, bootId, discardUpdateCopies, pruneUpdateCopies } from '../../src/update/engine.js';
 import { judgeQuiet, type Quiet } from '../../src/update/quiet.js';
+import { sharedSource } from '../../src/update/shared.js';
 import { folderSource, releaseFiles } from '../../src/update/source.js';
 import { HEAL_APP, shellTarget, UpdateStepError } from '../../src/update/target.js';
 import { signedMessage } from '../../src/update/verify.js';
@@ -684,5 +685,112 @@ describe('the quiet judgement', () => {
     expect(quiet({ liveCalls: 0, meetingsInProgress: 0, nextMeetingAt: at }).quiet).toBe(true);
     expect(quiet({ liveCalls: 0, meetingsInProgress: 0, nextMeetingAt: at }, 90).quiet).toBe(false);
     expect(quiet({ liveCalls: 0, meetingsInProgress: 0, nextMeetingAt: '2026-12-22T11:00:00Z' }).quiet).toBe(false);
+  });
+});
+
+// Release builders supply the pinned compiled core. No private package fetch during public npm ci.
+describe.skipIf(!process.env.CARDEA_UPDATER_CORE)('public signed update channel', () => {
+  async function channel(breaking = false) {
+    const { state, target } = install();
+    const home = join(state.base, 'home');
+    const root = tmp('cardea-channel-');
+    const core = await import(join(String(process.env.CARDEA_UPDATER_CORE), 'index.js'));
+    writeFileSync(join(root, 'package.json'), '{"type":"module"}');
+    writeFileSync(join(root, 'key.pem'), trusted.publicKey.export({ type: 'spki', format: 'pem' }));
+    writeFileSync(
+      join(root, 'update.config.json'),
+      JSON.stringify({ key: 'key.pem', release: { address: 'https://example.org/' } }),
+    );
+    const version = '1.1.0';
+    publish(root, version);
+    const name = releaseFiles(version).archive;
+    const path = join(root, name);
+    const archive = readFileSync(path);
+    function issue(summary: string) {
+      const bytes = Buffer.from(
+        JSON.stringify({
+          schema: 'pantheon.release/v1',
+          product: 'mdostal/cardea',
+          version,
+          summary,
+          commit: '123abcd',
+          kind: breaking ? 'breaking' : 'easy',
+          min_from: '1.0.0',
+          changes: [],
+          data_reversible: !breaking,
+          checks: { gate: 'passed', steps: ['release-guard'] },
+          breaks: breaking ? [{ area: 'data', what: 'schema', plain: 'Changes your database.' }] : [],
+          breaking_versions: breaking ? [version] : [],
+          files: [{ name, size: archive.length, sha256: createHash('sha256').update(archive).digest('hex') }],
+        }),
+      );
+      writeFileSync(join(root, 'release.json'), bytes);
+      writeFileSync(join(root, 'release.json.sig'), sign(null, bytes, trusted.privateKey).toString('base64'));
+    }
+    issue('Faster calls');
+    const requests: string[] = [];
+    const source = sharedSource(
+      root,
+      home,
+      '1.0.0',
+      async (url) => {
+        const file = new URL(String(url)).pathname.slice(1);
+        requests.push(file);
+        return new Response(readFileSync(join(root, file)));
+      },
+      core,
+    );
+    const deps = {
+      source,
+      current: '1.0.0',
+      keys: [trusted.publicKey],
+      target,
+      quiet: async () => ({ quiet: true as const }),
+    };
+    return { state, home, root, path, requests, deps, issue };
+  }
+
+  it('installs a guarded easy release only while idle and reports it after health', async () => {
+    const { deps, requests, state } = await channel();
+    expect(
+      (await applyUpdate({ ...deps, automatic: true, quiet: async () => ({ quiet: false, reason: 'live call' }) }))
+        .outcome,
+    ).toBe('waiting');
+    expect(requests).toEqual(['release.json', 'release.json.sig']);
+    expect(state.events()).toEqual([]);
+    const result = await applyUpdate({ ...deps, automatic: true });
+    expect(result.outcome).toBe('updated');
+    expect(result.lines.at(-1)).toBe('Updated to 1.1.0: Faster calls');
+  });
+
+  it('binds confirmation to the manifest and restores the verified copy on bad health', async () => {
+    const { deps, state, issue } = await channel(true);
+    const offer = await deps.source.latest();
+    expect(offer?.details?.warnings).toEqual(['Changes your database.']);
+    expect((await applyUpdate({ ...deps, automatic: true })).outcome).toBe('waiting');
+    issue('Different release');
+    expect((await applyUpdate({ ...deps, confirmation: String(offer?.details?.confirmation) })).outcome).toBe(
+      'waiting',
+    );
+    expect(state.events()).toEqual([]);
+    const confirmation = (await deps.source.latest())?.details?.confirmation;
+    expect(confirmation).toHaveLength(64);
+    state.failHealth = true;
+    expect((await applyUpdate({ ...deps, confirmation: String(confirmation) })).outcome).toBe('rolled_back');
+    expect(state.db('instance.db')).toBe('schema 1');
+    expect(state.version()).toBe('1.0.0');
+  });
+
+  it('refuses modified bytes before staging and makes zero requests while off', async () => {
+    const { deps, state, requests, home, path, root } = await channel();
+    writeFileSync(join(home, 'settings.json'), '{"updates":false}');
+    await expect(applyUpdate(deps)).rejects.toThrow('disabled');
+    expect(requests).toEqual([]);
+    writeFileSync(join(home, 'settings.json'), '{}');
+    writeFileSync(path, 'corrupt');
+    await expect(applyUpdate(deps)).rejects.toThrow('signed with');
+    writeFileSync(join(root, 'release.json'), 'invalid');
+    await expect(applyUpdate(deps)).rejects.toThrow('not signed');
+    expect(state.events()).toEqual([]);
   });
 });

@@ -1,4 +1,5 @@
 [
+  { "method": "GET", "url": "/.well-known/pantheon-update" },
   { "method": "GET", "url": "/api/live/:session/camera" },
   { "method": "GET", "url": "/api/live/:session/room" },
   { "method": "GET", "url": "/api/live/:session/voice" },

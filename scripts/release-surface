@@ -1,0 +1,25 @@
+#!/usr/bin/env node
+import { createHash } from 'node:crypto';
+import { globSync, readFileSync } from 'node:fs';
+import { ALL_OPERATIONS } from '../apps/receptionist/dist/operations/index.js';
+import { EXCLUSIONS } from '../apps/receptionist/dist/control/exclusions.js';
+import { UPDATE_KEYS } from '../apps/receptionist/dist/update/services.js';
+
+const config = Object.values(UPDATE_KEYS);
+const settings = JSON.parse(readFileSync('update.config.json'));
+for (const key of Object.keys(settings)) config.push('update.' + key);
+if (settings.release?.address) config.push('update.release.address');
+const routes = [];
+const mcp = {};
+for (const op of ALL_OPERATIONS) {
+  const excluded = EXCLUSIONS.find(e => e.name === op.name);
+  if (op.surfaces.api && (!excluded || excluded.api)) routes.push('POST /api/v1/operations/' + op.name);
+  if (op.surfaces.mcp && (!excluded || excluded.mcp)) {
+    mcp[op.name] = Object.entries(op.input.shape ?? {}).filter(([,field]) => !field.safeParse(undefined).success).map(([name]) => name);
+  }
+}
+const schema = createHash('sha256');
+for (const path of globSync('apps/receptionist/src/store/migrations/**/*.sql').sort()) {
+  schema.update(path).update(readFileSync(path));
+}
+console.log(JSON.stringify({ config, routes, mcp, schema_version: schema.digest().readUInt32BE() }));

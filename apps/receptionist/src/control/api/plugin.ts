@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { version } from '../../core/version.js';
 import { type BearerCaller, callerOf } from '../../http/auth.js';
 import { registerStatusAlias } from '../../http/routes/status.js';
 import { createDeniedAuditLimiter, type DeniedAuditLimiter } from '../../log/audit.js';
@@ -21,6 +22,7 @@ import {
   type OperationScope,
 } from '../../operations/types.js';
 import { isStoreFailure } from '../../store/sqlite.js';
+import { updateStatus } from '../../update/status.js';
 import { gateApprovalRequired } from '../approvals/gate.js';
 import type { ApprovalsPort } from '../approvals/port.js';
 import { createTerminalApprovals } from '../approvals/terminal.js';
@@ -102,6 +104,10 @@ export function createApiPlugin(ops: OperationRegistry, deps: ApiDeps): FastifyP
   const approvals = deps.approvals ?? createTerminalApprovals({ home: deps.home, ops, services: deps.services });
   const deniedLimiter = deps.deniedAuditLimiter ?? createDeniedAuditLimiter();
   return async (server) => {
+    server.get('/.well-known/pantheon-update', async () => {
+      const settings = await deps.services.update?.settings(deps.home);
+      return updateStatus(deps.home, version, !!settings && settings.mode !== 'off', settings?.available);
+    });
     await server.register(
       async (app) => {
         app.setValidatorCompiler(validatorCompiler);

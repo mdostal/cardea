@@ -59,7 +59,10 @@ import { type GroupHome, groupTarget } from './group.js';
 import { type MigrateReport, migrateHome } from './migrate.js';
 import { judgeQuiet, meetingFacts, type Quiet, type QuietFacts } from './quiet.js';
 import { type SendResult, sendRelease } from './send.js';
+import { sharedSource } from './shared.js';
+import type { ReleaseDetails } from './source.js';
 import { DEFAULT_UPDATE_SOURCE, folderSource, githubSource, parseSource, type ReleaseSource } from './source.js';
+import { recordUpdate, updatesAllowed } from './status.js';
 import { BACKUP_KEEP_DAYS, HEAL_APP, shellTarget, type UpdateTarget, withNotes } from './target.js';
 import { trustedReleaseKeys } from './verify.js';
 import { compareVersions } from './version.js';
@@ -112,6 +115,7 @@ export function updateSettingsOf(stored: Readonly<Record<string, string>>): Omit
 }
 
 export interface CheckResult {
+  details?: ReleaseDetails;
   where: string;
   running: string;
   latest: string | null;
@@ -138,7 +142,7 @@ export interface UpdateServices {
    * Installs the newest release. Right before the stop it checks that no call is live and no meeting
    * is held (the service's, or the server's with host); whenQuiet also keeps the meeting window.
    */
-  apply(home: HomePath, input: { host?: string; whenQuiet?: boolean }): Promise<ApplyResult>;
+  apply(home: HomePath, input: { host?: string; whenQuiet?: boolean; confirmation?: string }): Promise<ApplyResult>;
   /**
    * Copies the newest signed release of a folder here (`from`, default this install's folder source)
    * into the release folder of a server set up by cardea where move; its own timer installs it.
@@ -337,9 +341,17 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     return { ...updateSettingsOf(await stored(home)), tokenStored: token !== undefined && token !== '' };
   }
 
-  async function source(home: HomePath): Promise<ReleaseSource> {
+  async function source(home: HomePath, current = deps.version): Promise<ReleaseSource> {
+    if (!updatesAllowed(home))
+      return {
+        label: 'disabled',
+        async latest() {
+          throw new UpdateError('Updates are disabled in settings.json');
+        },
+      };
     const spec = parseSource((await settings(home)).source);
     if (spec.kind === 'folder') return folderSource(spec.path);
+    if (spec.repo.toLowerCase() === 'mdostal/cardea') return sharedSource(root, home, current, deps.fetchImpl);
     const token = await backend(home).read(tokenKey);
     return githubSource(spec.repo, {
       ...(token === undefined || token === '' ? {} : { token: Secret.of(token) }),
@@ -702,7 +714,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
 
   async function apply(
     home: HomePath,
-    input: { host?: string; whenQuiet?: boolean },
+    input: { host?: string; whenQuiet?: boolean; confirmation?: string },
     opts: { skip?: string } = {},
   ): Promise<ApplyResult> {
     const target = await (deps.target ?? realTarget)(home, input.host);
@@ -719,9 +731,12 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       return warnings.length === 0 ? { quiet: true } : { quiet: true, warning: warnings.join(' ') };
     };
     const current = input.host === undefined ? deps.version : await remoteVersion(ssh(input.host));
+    const active = (await settings(home)).mode !== 'off';
     const result = await applyUpdate({
       current,
-      source: await source(home),
+      source: await source(home, current),
+      automatic: !!input.whenQuiet,
+      ...(input.confirmation ? { confirmation: input.confirmation } : {}),
       keys: trustedReleaseKeys(root),
       target,
       quiet: () => everyHome(input.whenQuiet ? (one) => quiet(one) : (one) => nothingLive(one, input.host, true)),
@@ -730,6 +745,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
       // Only a person tries again to put back a version whose rollback failed.
       retryFailedRollback: !input.whenQuiet,
     });
+    if (input.host === undefined) recordUpdate(home, result, !!input.whenQuiet, active);
     if (input.host === undefined && result.outcome === 'updated') await store(home, UPDATE_KEYS.failed, '', undefined);
     return result;
   }
@@ -798,13 +814,14 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     },
     async check(home, input) {
       const current = input.host === undefined ? deps.version : await remoteVersion(ssh(input.host));
-      const releases = await source(home);
+      const releases = await source(home, current);
       const latest = await releases.latest();
       const newer = latest !== undefined && compareVersions(latest.version, current) > 0;
       return {
         where: input.host ?? 'this machine',
         running: current,
         latest: latest?.version ?? null,
+        ...(latest?.details ? { details: latest.details } : {}),
         newer,
         source: releases.label,
         mode: (await settings(home)).mode,
@@ -828,6 +845,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
     quiet,
     async auto(home) {
       const { mode } = await settings(home);
+      if (!updatesAllowed(home)) return { mode: 'off', lines: ['Updates are disabled in settings.json.'] };
       if (mode === 'off') return { mode, lines: ['update.mode is off: nothing to do.'] };
       if (mode === 'notify') {
         const pruned = await pruneCopies(home);

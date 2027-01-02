@@ -1,0 +1,11 @@
+{
+  "product": "mdostal/cardea",
+  "shape": "service",
+  "release": { "address": "https://github.com/mdostal/cardea/releases/latest/download/" },
+  "key": "release-keys/cardea-1.pem",
+  "health": "apps/receptionist/src/update/target.ts#healthy",
+  "busy": "apps/receptionist/src/update/services.ts#quiet",
+  "snapshot": "apps/receptionist/src/update/target.ts#backupData",
+  "restore": "apps/receptionist/src/update/target.ts#restoreData",
+  "restore_test": "apps/receptionist/test/update/apply.test.ts"
+}
