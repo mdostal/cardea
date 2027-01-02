@@ -2501,8 +2501,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
         if (closing) return;
         try {
           await joinFollowUp(home, slug, clock.now(), async (host, wanted, feedback) => {
-            if (!closing)
-              await begin(host, wanted, { actor: 'operator', via: 'cli', confirmedVia: 'prompt' }, feedback);
+            if (!closing) await begin(host, wanted, { actor: 'operator', via: 'api' }, feedback);
           });
         } catch (error) {
           deps.warn(slug, error, 'Could not start the setup follow-up');

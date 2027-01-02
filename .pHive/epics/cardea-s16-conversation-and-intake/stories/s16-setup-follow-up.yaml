@@ -5,7 +5,6 @@ ticket: PANT-3463
 status: done
 proof:
 - apps/receptionist/test/setup-chat/setup-talk.test.ts
-- apps/operator-ui/test/setup/talk-setup.test.tsx
 - apps/receptionist/test/intake/apply.test.ts
 - apps/operator-ui/test/setup/follow-up.test.tsx
 - apps/operator-ui/test/setup/talk-setup.test.tsx
