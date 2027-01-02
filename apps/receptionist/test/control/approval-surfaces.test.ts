@@ -138,6 +138,14 @@ describe('R0.18 approval-required surfaces', () => {
           "when": "always",
         },
         {
+          "operation": "drive.connect",
+          "when": "always",
+        },
+        {
+          "operation": "drive.disconnect",
+          "when": "always",
+        },
+        {
           "operation": "host.inspect",
           "when": "always",
         },

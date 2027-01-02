@@ -91,6 +91,7 @@ import { onCall } from '../dispatch/calls.js';
 import { withDispatch } from '../dispatch/open.js';
 import { CALL_TEXT } from '../dispatch/service.js';
 import { startDispatchTicker } from '../dispatch/ticker.js';
+import { createDriveServices } from '../drive/service.js';
 import { type ConversationEventBus, createEventBus } from '../events/bus.js';
 import { createLiveJournal, LIVE_JOURNAL_DEFAULTS, type LiveJournal } from '../events/journal.js';
 import { askService } from '../home/ask-service.js';
@@ -651,6 +652,8 @@ export function instanceServices(
     storage: createStorageServices({ env }),
     agentPeers: createAgentPeerServices(),
     phoneAgent: createPhoneAgentServices({ open: (home) => mechanism.open(home) }),
+    // The owner's chosen Drive folders (PANT-5011): owner operations only, never a receptionist.
+    drive: createDriveServices(),
     // Without the running side: joining and leaving are asked of the running service.
     meetings: createMeetingsServices({
       registry: mechanism.registry,

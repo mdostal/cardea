@@ -489,6 +489,14 @@ The install's shares of general lessons ([improve-for-others.md](improve-for-oth
 
 `room_sound.show`, `room_sound.set`, `room_sound.preview`, `room_sound.add` and `room_sound.remove` are on all three surfaces. `room_sound.preview` uses the operator's voice service only with `make_voice`. `room_sound.add` reads a file on the operator's machine and is approval-required. `room_sound.upload` takes the bytes of a sound from the Customize page and is on the API only: a terminal and an MCP client name a file with `room_sound.add`. See [room-sound.md](room-sound.md).
 
+## The owner's Google Drive
+
+Reading the folders the owner picked ([drive.md](drive.md), D269). Install-wide; none is on the public listener, and nothing a caller talks to reaches them.
+
+- `drive.status` (`cardea drive status`; `read`): whether Drive is connected and which folders were chosen.
+- `drive.files` (`cardea drive files [words]`; `read_sensitive`) and `drive.read` (`cardea drive read <file-id> [--from <n>]`; `read_sensitive`): the files of the chosen folders and one file's text, 60,000 characters at a time. Names and text come in `untrusted` from the `document` source. A file outside the chosen folders is refused in fixed words.
+- `drive.connect` (`cardea drive connect`; `admin`, approval-required) opens Google's picker and is at the terminal only (see the exclusion list). `drive.disconnect` (`cardea drive disconnect`; `admin`, approval-required) gives the permission back to Google and forgets the folders.
+
 ## Character voices
 
 Hearing a voice before choosing it ([character-format.md](character-format.md#hearing-a-voice-before-choosing-it)). Both are on the CLI, the operator API and MCP; none is excluded.
@@ -590,6 +598,7 @@ Safety-critical operations belong to the `approval_required` class (D41): settin
 | `meetings.leave` (MCP only) | Not excluded there. | A live meeting is steered by a person; an AI client can be misled by what is said in it. |
 | `meetings.open` (MCP only) | Not excluded there. | It returns the way into a private meeting, which a misled client could pass on. |
 | `meetings.capture.start` (MCP only) | Not excluded there: the operator starts local capture on the CLI, the operator API and the app. | Local capture opens the room audio of a meeting only after the operator confirms and says they told everyone (D97); an AI client could claim a notice nobody gave. |
+| `drive.connect` (API and MCP) | Google's picker answers a listener on the machine that opened it, and which of the owner's files Cardea may read is chosen at the terminal (D269); `drive.status` and `drive.disconnect` stay on the API. | Which of the owner's files Cardea may read is chosen by a person; an AI client could be misled into widening it. |
 
 ## Environment variables
 

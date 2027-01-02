@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';
 import type { LiveCallsAccess } from '../../events/live-calls.js';
 import { type CallEvent, markStored } from '../../events/sqlite-event-store.js';
-import { UNTRUSTED_SOURCES, type UntrustedSource } from '../../events/types.js';
+import { EVENT_UNTRUSTED_SOURCES, type UntrustedSource } from '../../events/types.js';
 import { OperationError, RefusedOperationError } from '../registry.js';
 import { maySeeSensitive, type Operation, type OperationContext } from '../types.js';
 import { slugField } from './fields.js';
@@ -112,10 +112,9 @@ const quotedItem = (source: UntrustedSource) =>
 
 /** An event's text, grouped by where it came from, so each marked path has one source. */
 const eventText = z.strictObject(
-  Object.fromEntries(UNTRUSTED_SOURCES.map((source) => [source, z.array(quotedItem(source)).optional()])) as Record<
-    UntrustedSource,
-    z.ZodOptional<z.ZodArray<ReturnType<typeof quotedItem>>>
-  >,
+  Object.fromEntries(
+    EVENT_UNTRUSTED_SOURCES.map((source) => [source, z.array(quotedItem(source)).optional()]),
+  ) as Record<UntrustedSource, z.ZodOptional<z.ZodArray<ReturnType<typeof quotedItem>>>>,
 );
 
 /** A CLI option arrives as text; a whole number written in digits is read as that number. */

@@ -36,15 +36,16 @@ const same = (given: string, expected: string): boolean =>
   given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
 
 /**
- * Listens for one request and returns its code. `ready` gets the port once it listens. Whatever the
- * request is, it is the only one: a wrong one ends the attempt, and the wizard can be run again.
+ * Listens for one request and returns its code, with what else the reply named (the Drive picker's
+ * `picked_file_ids`, PANT-5011). `ready` gets the port once it listens. Whatever the request is, it is
+ * the only one: a wrong one ends the attempt, and the wizard can be run again.
  */
-function oneReply(
+export function oneReply(
   state: string,
   ready: (port: number) => void,
   waitMs: number,
   signal: AbortSignal,
-): Promise<{ code: string; redirectUri: string }> {
+): Promise<{ code: string; redirectUri: string; params: URLSearchParams }> {
   return new Promise((resolve, reject) => {
     const server = createServer();
     let timer: NodeJS.Timeout | undefined;
@@ -83,7 +84,7 @@ function oneReply(
       );
       if (good) {
         close();
-        resolve({ code, redirectUri: `http://127.0.0.1:${port}` });
+        resolve({ code, redirectUri: `http://127.0.0.1:${port}`, params: asked.searchParams });
       } else fail(new CalendarGrantError(ours ? 'refused' : 'wrong_reply'));
     });
     server.once('error', () => fail(new CalendarGrantError('no_listener')));

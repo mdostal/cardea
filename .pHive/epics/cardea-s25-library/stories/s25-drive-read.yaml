@@ -1,0 +1,40 @@
+id: s25-drive-read
+epic: cardea-s25-library
+title: "The owner's Google Drive, read-only, from the folders the owner picks, never a caller's"
+status: in_review
+waits_for: live-drive-chosen-folders
+proof:
+- apps/receptionist/test/adapters/drive/google/reader.test.ts
+- apps/receptionist/test/adapters/drive/google/picker.test.ts
+- apps/receptionist/test/operations/drive-surfaces.test.ts
+- apps/receptionist/test/boundary/drive-owner-only.test.ts
+ticket: PANT-5011
+complexity: medium
+methodology: bdd
+description: "An optional, read-only Drive connection for the owner (D269 under D130: the drive.file permission only). The owner picks folders on Google's picker page at the terminal; Cardea lists and reads text files in those folders and their subfolders and refuses every other file, even one Google would hand over. The drive.* operations are install-wide and live on the operator surfaces only; nothing a caller, a channel, a knowledge level or a meeting runs imports the Drive code. This is not s25-drive, the library destination that writes files."
+acceptance_criteria:
+- "Given the owner picked a folder, when they ask for a file in it or in a subfolder, then its text is returned, as marked document data over the API and MCP."
+- "Given a file outside the chosen folders, or one picked by itself, then it is refused with fixed text and its content is never requested."
+- "Given any caller, channel, knowledge level, screening step or meeting, then no import reaches the Drive code (boundary scan)."
+- "Given the API or MCP, or the CLI without a person at the prompt, then drive.connect is refused; connecting asks Google for drive.file and nothing else."
+test_plan:
+- "Fake Drive behind the fetch seam: inside, nested, outside, picked alone, kinds, bin, unknown and malformed ids, a 401 retry."
+- "Operations with a faked service: scopes, surfaces, untrusted paths, terminal-only connect, parts, refusal text."
+- "Import-graph scan of the app with planted violations."
+- "Live: live-drive-chosen-folders in docs/live-checks.yaml, not run yet."
+context:
+  key_files:
+  - apps/receptionist/src/adapters/drive/google/reader.ts
+  - apps/receptionist/src/adapters/drive/google/picker.ts
+  - apps/receptionist/src/drive/service.ts
+  - apps/receptionist/src/operations/ops/drive.ts
+  - apps/receptionist/src/cli/commands/drive.ts
+files_to_modify:
+- docs/drive.md
+- docs/deep-dive/02-decisions-and-open-questions.md
+- docs/live-checks.yaml
+- CHANGELOG.md
+cross_cutting:
+- concern: generic-core
+  action: No real name, address, account or host.
+notes: "Tried against a stand-in for Google only. The story stays in_review until live-drive-chosen-folders has passed on a real account."

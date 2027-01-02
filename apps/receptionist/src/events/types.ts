@@ -54,8 +54,14 @@ export const UNTRUSTED_SOURCES = [
   'provider',
   /** What a carrier's database says, such as the name a number is listed under (PANT-3641); never said aloud. */
   'carrier',
+  /** What a file in the owner's chosen Drive folders says, or its name (PANT-5011); for the owner only, never a caller. */
+  'document',
 ] as const;
 export type UntrustedSource = (typeof UNTRUSTED_SOURCES)[number];
+/** The sources a conversation event may carry: every one but `document`, which is the owner's and never in a call. */
+export const EVENT_UNTRUSTED_SOURCES = UNTRUSTED_SOURCES.filter(
+  (source): source is Exclude<UntrustedSource, 'document'> => source !== 'document',
+);
 
 /** Free text from outside, marked as data. */
 export interface UntrustedText {

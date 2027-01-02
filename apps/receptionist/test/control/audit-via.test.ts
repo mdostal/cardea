@@ -1354,6 +1354,8 @@ const FIXTURES: Record<string, { input: Record<string, unknown>; output: Record<
     },
   },
   'dm.configure': { input: { slug: 'studio', mode: 'connect' }, output: { enabled: true } },
+  'drive.connect': { input: {}, output: { folders: [], left_out: 0, next: 'cardea drive files' } },
+  'drive.disconnect': { input: {}, output: { revoked: true, next: 'Cardea no longer reads your Drive.' } },
   'dm.intake': {
     input: {
       slug: 'studio',

@@ -22,6 +22,7 @@ import { registerCommands as registerDevPhone } from './commands/dev-phone.js';
 import { registerCommands as registerDispatch } from './commands/dispatch.js';
 import { registerCommands as registerDoctor } from './commands/doctor.js';
 import { registerCommands as registerDoor } from './commands/door.js';
+import { registerCommands as registerDrive } from './commands/drive.js';
 import { registerCommands as registerHandover } from './commands/handover.js';
 import { registerCommands as registerInit } from './commands/init.js';
 import { registerCommands as registerIntake } from './commands/intake.js';
@@ -89,6 +90,7 @@ export function createProgram(runtime: CliRuntime): Command {
   registerQuarantine(program);
   registerValue(program);
   registerShare(program);
+  registerDrive(program);
   registerDispatch(program);
   registerStart(program);
   registerStop(program);

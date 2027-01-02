@@ -1370,3 +1370,17 @@ checks:
     claims:
       - 3D face of your assistant in a meeting now looks alive
       - the label on its camera shows exactly that, on one line
+  - id: live-drive-chosen-folders
+    tickets: [PANT-5011]
+    where: docs/drive.md, apps/receptionist/test/adapters/drive/google/reader.test.ts (a stand-in for Google only)
+    title: The owner's Google Drive read from chosen folders on a real account
+    criterion: >-
+      On a real Google account, `cardea drive connect` asks for drive.file only and the owner picks one folder;
+      `cardea drive files` lists its files and those of a subfolder, `cardea drive read` prints a Google document from
+      it, and a file outside the folder is refused. `cardea drive disconnect` removes Cardea from the account's
+      permissions page.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - Google Drive

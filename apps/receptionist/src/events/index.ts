@@ -40,6 +40,7 @@ export {
   dataSchemaFindings,
   EVENT_ID_PATTERN,
   EVENT_SCHEMAS,
+  EVENT_UNTRUSTED_SOURCES,
   type EventData,
   type EventUntrusted,
   eventId,
