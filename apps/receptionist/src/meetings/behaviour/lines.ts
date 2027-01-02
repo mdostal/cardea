@@ -264,6 +264,24 @@ export function meetingGoodbyeLine(name?: string): string {
 }
 
 /**
+ * A second goodbye in a row (PANT-4925): two receptionists can trade goodbyes for the whole meeting. It says so,
+ * warmly, and anything new that is said goes on with the call.
+ */
+export const MEETING_GOODBYE_AGAIN_LINE =
+  "Hey, I think we've already said goodbye — unless there's something else you wanted to cover, I'll go ahead and wrap up here.";
+/** A third goodbye in a row (PANT-4925): its last words before it leaves. */
+export const MEETING_GOODBYE_HANG_UP_LINE =
+  "Sounds like we're all set, so I'm going to go ahead and hang up now. Have a great day!";
+
+/**
+ * The answer to the first abusive turn (PANT-4925): the captions mishear accents, so it asks before it believes.
+ */
+export const MEETING_ABUSE_CLARIFY_LINE =
+  "Excuse me, did I hear that right? I just want to make sure I didn't mishear you.";
+/** Its last words after a second abusive turn, or a yes to whether it heard right (PANT-4925). */
+export const MEETING_ABUSE_EXIT_LINE = "I'm going to end this call here since this isn't productive. Goodbye.";
+
+/**
  * The farewell said in a meeting where a call says "Thank you for calling" (PANT-3754): nobody in a meeting called.
  */
 export const MEETING_FAREWELL_LINE = meetingGoodbyeLine();
