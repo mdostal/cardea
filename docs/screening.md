@@ -418,7 +418,7 @@ On a card you can:
 cardea inbound list studio [--lane open|waiting|sent|quarantined]
 ```
 
-The API and MCP operation is `inbound.list`. It returns the thread id, sender, subject, preview and draft only as marked untrusted data. Proposed times and the pre-call cheatsheet are not on the cards yet; the cheatsheet is its own operation (below) and the cards show it with S13.12.
+The API and MCP operation is `inbound.list`. It returns the thread id, sender, subject, preview and draft only as marked untrusted data. Proposed times and the pre-call cheatsheet are not on the cards yet; the cheatsheet is its own operation (below) and the cards show it later.
 
 ### Asking for context first
 

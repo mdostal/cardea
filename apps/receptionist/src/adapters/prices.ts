@@ -1,4 +1,4 @@
-// Typical prices the wizard shows before anything is bought (persona finding f14). Every figure
+// Typical prices the wizard shows before anything is bought. Every figure
 // is a dated list price from Cardea's own research, never fetched live: the wizard has no key when it shows
 // them. Each is billed by the provider named, never by Cardea. Update the figure, its date and its
 // source together.

@@ -85,7 +85,7 @@ export function stackHeader(rows: readonly StackRow[]): CoreWizardStep {
     id: STACK_STEP_ID,
     title: STACK_TITLE,
     help: [
-      // Says nobody needs to know the pieces, and no "Press Enter" in a browser (f15).
+      // Says nobody needs to know the pieces, and no "Press Enter" in a browser.
       'These are the technical parts, for those who want to know; you do not need to understand them.',
       'Not sure? Keep the recommended set. It works as it is.',
       ...rows.map((row) => `${rowLine(row)}${row.note === undefined ? '' : ` (${row.note})`}`),

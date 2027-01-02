@@ -23,7 +23,7 @@
 // - `screen.ask` hands the operator's question to Cardea in a meeting the running service holds:
 //   one question at a time per call, one short answer that names the call lines and entries it came from, for the
 //   operator only. It is on the CLI and the API, never an MCP tool (src/control/exclusions.ts): an AI client
-//   driving the inside step would be the boundary of s22 crossed. `screen.show` returns the questions and
+//   driving the inside step would be that boundary crossed. `screen.show` returns the questions and
 //   answers so far under `asks`; an answer is outside text.
 import { z } from 'zod';
 import { untrusted } from '../../control/untrusted.js';

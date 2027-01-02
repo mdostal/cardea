@@ -32,7 +32,7 @@ export function priceOf(offer: PhoneOffer, onRequest = false): string {
   if (offer.price === null) return `${onRequest ? 'price on request' : 'price shown by the phone company'}${once}`;
   return `${amountOf(offer.price)} a month${once}`;
 }
-/** Said beside the numbers and above Buy (persona finding f14). */
+/** Said beside the numbers and above Buy. */
 export const NOTHING_BOUGHT = 'Nothing is bought until you press Buy.';
 
 /** A dollar figure as people read it: cents from ten cents up, otherwise to a hundredth of a cent. */

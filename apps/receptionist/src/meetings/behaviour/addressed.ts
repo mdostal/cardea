@@ -57,7 +57,7 @@ const REPORT_BACK =
   /\b(?:tell me|let me know|say (?:done|ok|okay|next|when)|give me a shout)\b.*\b(?:when|once|after)\b|\bsay (?:done|ok|okay|next)\b/;
 
 /**
- * True when the receptionist's words ask somebody to do something and come back (S21): "Restart Cardea
+ * True when the receptionist's words ask somebody to do something and come back: "Restart Cardea
  * and tell me when it is back". Its last sentence is the request; a sentence before it may only explain.
  */
 export function asksToDo(text: string): boolean {

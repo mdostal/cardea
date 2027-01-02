@@ -1,5 +1,5 @@
 // The one Flayr account of an install: its read key lives in the install's secrets, not a
-// receptionist's. A key stored per receptionist before S20 moves there the first time it is needed.
+// receptionist's. A key stored per receptionist by an older version moves there the first time it is needed.
 // Only presence leaves this module; the value goes to the Flayr reader and nowhere else.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,7 +18,7 @@ export const FLAYR_INSTALL_KEY = secretKey(INSTALL_SCOPE, FLAYR, FLAYR_KEY);
 const backendOf = (home: HomePath): SecretBackend => openSecretBackend({ home, env: {} });
 
 /**
- * Moves a key stored for a receptionist before S20 to the install, once: the first receptionist (by
+ * Moves a key stored for a receptionist by an older version to the install, once: the first receptionist (by
  * name) that holds one gives it. Copies equal to it are removed; a receptionist with another key
  * keeps its own, which still wins for that receptionist.
  */

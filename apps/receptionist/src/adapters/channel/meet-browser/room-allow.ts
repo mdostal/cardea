@@ -13,7 +13,7 @@
 //   loose: any word near "stop", or "hide my video", stops every allowed tile of that name at once, read
 //   from the caption as it is still being written. A wrong stop only hides somebody, never shows them.
 // - Somebody who leaves is dropped; when they come back they start not allowed, like everyone who joins.
-// - The operator's own tile counts as allowed only by their Meet name (s19 operator names), when that is
+// - The operator's own tile counts as allowed only by their Meet name (the operator names of the settings), when that is
 //   set; otherwise they allow like anyone.
 
 import type { MeetingRoomAllowChange } from '../../../contracts/meeting.js';

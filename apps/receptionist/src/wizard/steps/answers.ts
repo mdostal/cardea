@@ -64,7 +64,7 @@ export function answersStep(ask?: AnswersAsk): CoreWizardStep {
   return {
     id: ANSWERS_STEP_ID,
     title: "May it answer callers' questions?",
-    // No commands or "slug" in the first lines, and off framed as the usual choice (f21, f28).
+    // No commands or "slug" in the first lines, and off framed as the usual choice.
     help: [
       'It can answer from facts you made public, such as opening hours, and from nothing else.',
       'Off, it asks who is calling and takes messages; most people start with it off.',

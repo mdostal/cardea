@@ -61,7 +61,7 @@ The last three, and the phones themselves (`cardea settings forward list` and `s
 
 ## Cover for me
 
-What a meeting does when you are late to it: take notes until you come, or cover for you (s19, [meetings.md](meetings.md#cover-for-me)). One meeting can follow these, take notes only, or set its own N with `meetings.cover`; it can never ask for cover its role does not allow.
+What a meeting does when you are late to it: take notes until you come, or cover for you ([meetings.md](meetings.md#cover-for-me)). One meeting can follow these, take notes only, or set its own N with `meetings.cover`; it can never ask for cover its role does not allow.
 
 | Key | Default | What it may be | Protected | What it does |
 |---|---|---|---|---|
@@ -79,7 +79,7 @@ cardea settings set studio meetings.cover.operator_spoken_name Ada
 
 ## Your assistant sitting in
 
-The internal assistant that stays in a meeting with you ([meetings.md](meetings.md#your-assistant-sitting-in)). Each default is the careful choice; every key is protected, so only a person at the terminal changes one. `room_voice` and the room limits are read when the assistant [speaks up in the room](meetings.md#speaking-up-in-the-room); `ask_about` and `slack` are read by later s18 stories, and are settings now so the defaults are written down.
+The internal assistant that stays in a meeting with you ([meetings.md](meetings.md#your-assistant-sitting-in)). Each default is the careful choice; every key is protected, so only a person at the terminal changes one. `room_voice` and the room limits are read when the assistant [speaks up in the room](meetings.md#speaking-up-in-the-room); `ask_about` and `slack` are settings already, for a later version, so that the defaults are written down.
 
 | Key | Default | What it may be | Protected | What it does |
 |---|---|---|---|---|

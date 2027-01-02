@@ -1,6 +1,6 @@
 // The words an adapter choice is asked in: the piece's name and one line on what it is for. Without
 // them a step read "Choose the outreach_check adapter" with "Adapter for outreach_check" as its only
-// question, and the persona simulation (f08, f11, f17) found most people could not tell
+// question, and the persona simulation found most people could not tell
 // what such a step was for or whether they needed it. A capability missing here keeps its id.
 
 export interface ChoiceWords {

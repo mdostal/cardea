@@ -1,4 +1,4 @@
-// How the wizard asks for a phone number (persona findings f16 and the existing-numbers
+// How the wizard asks for a phone number (persona findings and the existing-numbers
 // refusals): with an example in the operator's own country, and taking a number typed the way people
 // at home write it. Ten of thirty simulated personas stopped at "international form", and seven were
 // refused on the existing-numbers screen, most for a number typed without "+".

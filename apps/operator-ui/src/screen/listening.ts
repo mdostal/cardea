@@ -35,7 +35,7 @@ export function screenListening(
   return shown?.data.listening ?? null;
 }
 
-/** Who stopped it, in s18's words; an objection reads as such. */
+/** Who stopped it, in the words of the meeting panel; an objection reads as such. */
 function causeText(cause: ScreenListening['cause']): string {
   if (cause === 'objection') return 'somebody objected to being heard';
   return (cause && REASONS[cause]) || 'somebody asked it to stop';

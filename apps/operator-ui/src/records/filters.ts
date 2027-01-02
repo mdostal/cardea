@@ -64,7 +64,7 @@ export const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZon
 
 const EVERY = TYPES[0] as TypeChoice;
 
-/** Addresses from before s34 said how a call ended. */
+/** Addresses of older versions said how a call ended. */
 const OLD: Readonly<Record<string, string>> = { missed: 'missed', message_taken: 'messages' };
 
 export interface Filters {

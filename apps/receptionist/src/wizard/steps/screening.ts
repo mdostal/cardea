@@ -65,7 +65,7 @@ function lines(value: Answers[string]): string[] {
 /** The screening rule block these answers describe, as the settings store it. Throws `ScreeningConfigError`. */
 export function screeningBlock(answers: Answers, brand: string, way?: RoleWay): Record<string, unknown> {
   const receptionistName = spokenName(brand);
-  // A number written as at home is read in the operator's country (f16).
+  // A number written as at home is read in the operator's country.
   const typed = text(answers[FORWARD_NUMBER_KEY]);
   const number = typed === '' ? '' : (internationalNumber(typed, homeCountry(answers)) ?? typed);
   const greeting = text(answers[GREETING_KEY]) || (way?.opensWithHelp ? teamGreeting(receptionistName) : '');
@@ -110,8 +110,8 @@ function problem(answers: Answers, fields: readonly string[]): string | undefine
   }
 }
 
-// Without "Press Enter", which submits a page in a browser (f18), and saying what an empty
-// list means as a choice, with urgent callers as an example, not as a warning (f36).
+// Without "Press Enter", which submits a page in a browser, and saying what an empty
+// list means as a choice, with urgent callers as an example, not as a warning.
 export const SCREENING_STEP: CoreWizardStep = {
   id: SCREENING_STEP_ID,
   title: 'Who gets put through to you?',
@@ -161,7 +161,7 @@ export function screeningWithBrain(): CoreWizardStep {
 }
 
 // The number format with an example in the operator's own country, and a number written as at home is
-// taken (f16: ten of thirty simulated personas stopped at "international form").
+// taken (ten of thirty simulated personas stopped at "international form").
 /** `cost` is the carrier's own price for putting a caller through, when it has one. */
 export function forwardTargetStep(country?: CountryCode, cost?: string): CoreWizardStep {
   return {

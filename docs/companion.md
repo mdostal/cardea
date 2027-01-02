@@ -1,6 +1,6 @@
 # Your assistant sitting in on a meeting
 
-This page is the short guide. [meetings.md](meetings.md#your-assistant-sitting-in) holds the details. Everything here is tested with stand-ins only. **Not proven live**: nothing on this page has been checked in a real meeting yet. The real meeting check is `companion-rehearsal` in [live-checks.yaml](live-checks.yaml). It comes after the s14 real-meeting proof and `companion-speak-up`.
+This page is the short guide. [meetings.md](meetings.md#your-assistant-sitting-in) holds the details. Everything here is tested with stand-ins only. **Not proven live**: nothing on this page has been checked in a real meeting yet. The real meeting check is `companion-rehearsal` in [live-checks.yaml](live-checks.yaml). It comes after the real-meeting check and `companion-speak-up`.
 
 ## What it does
 

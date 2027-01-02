@@ -81,7 +81,7 @@ export function plivoDescriptor(wire?: (scope: Scope) => Promise<PlivoWiring>): 
       {
         id: 'calls',
         title: 'Plivo calls',
-        // In plain words (f37, f45).
+        // In plain words.
         help: [
           'Plivo carries the call; this receptionist’s speech-to-text adapter turns what callers say into text. That is Deepgram, a speech service, unless you choose another; its key is asked in its own step. Replies use this receptionist’s voice when one is set, otherwise Deepgram’s. Cardea keeps only the written words of the call.',
           // What Deepgram costs when it listens and speaks, as it does unless other adapters are set.

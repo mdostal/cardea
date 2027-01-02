@@ -28,7 +28,7 @@ import { viewOf } from '../view';
 import { copyOf, ROLE_WORDS } from './draft';
 import { NEXT_ONE, RECEPTIONIST_PATH, TALK_PATH, useFirst } from './state';
 
-/** The way back to the voice talk, on Connect and its last page (persona finding f114). */
+/** The way back to the voice talk, on Connect and its last page. */
 /** What pressing Get a phone number does: it shows numbers and prices, it buys nothing. */
 export const NUMBER_FIRST = `Give it a number of its own, so people can call it. Getting one starts with looking, which is free: each number shows its price. ${NOTHING_BOUGHT}`;
 export const TALK_AGAIN = 'Talk to it again by voice';

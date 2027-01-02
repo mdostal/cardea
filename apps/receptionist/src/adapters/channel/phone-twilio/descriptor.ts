@@ -59,7 +59,7 @@ const CALLS_STEP: WizardStep = {
     'A caller dials your number, the carrier turns their speech into text for Cardea, and Cardea either rings your phone and connects the caller once you press 1, or takes a message.',
     'If you do not answer, are busy or do not press 1, the caller is asked for a message instead; your voicemail never takes the call.',
     'On a trial carrier account the caller first hears the carrier’s trial notice, and Cardea can only ring numbers verified on that account.',
-    // What "at once" counts (f26: personas working alone typed 1 so as not to be rung twice).
+    // What "at once" counts (personas working alone typed 1 so as not to be rung twice).
     'Even if you work alone, you can keep 3. The receptionist can talk to three callers separately. You still take one call at a time.',
   ].join('\n'),
   fields: [
@@ -71,14 +71,14 @@ const CALLS_STEP: WizardStep = {
     },
     {
       name: 'maxConcurrentCalls',
-      // Filled in with the default (f42: personas typed 3 into an empty box marked "default 3").
+      // Filled in with the default (personas typed 3 into an empty box marked "default 3").
       label: 'Calls the receptionist can take at once (extra callers hear busy)',
       kind: 'text',
       required: false,
     },
     {
       name: SAME_ACCOUNT_FIELD,
-      // Without "Auth Token" (f13: eleven of thirty simulated personas did not know it).
+      // Without "Auth Token" (eleven of thirty simulated personas did not know it).
       label: 'Use the same Twilio account to verify calls as you used for the number',
       kind: 'boolean',
       required: true,

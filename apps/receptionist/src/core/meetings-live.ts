@@ -249,7 +249,7 @@ export interface LiveMeetingsDeps {
   roomLine?(slug: Slug, meetingId: string, line: { lineId: string; text: string }): void;
   /**
    * The call screen's room: its gate, the meeting's wall and the one spend per call the points and ask
-   * steps run under, the s18 notes the ask step reads, and where `screen.ask` finds the meeting's ask step.
+   * steps run under, the assistant's notes the ask step reads, and where `screen.ask` finds the meeting's ask step.
    * Without it neither step runs; sitting in goes on all the same.
    */
   screen?: Pick<ScreenRoom, 'gate' | 'wall' | 'spend' | 'access' | 'attachAsk'>;
@@ -1969,7 +1969,7 @@ export function createLiveMeetings(input: LiveMeetingsDeps): LiveMeetings {
 
   /**
    * The call screen's ask step for a meeting the assistant sits in: the operator's questions reach
-   * it through the screen room. It reads the call, the brief, the s18 notes, the operator's own notes and the inside
+   * it through the screen room. It reads the call, the brief, the assistant's notes, the operator's own notes and the inside
    * levels granted for the operator alone, under the screen's one spend per call. Without a model or the screen room
    * it does not run.
    */

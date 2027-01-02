@@ -1272,7 +1272,7 @@ export type ScreenAskEvent = z.infer<typeof ScreenAskEventSchema>;
 
 /**
  * Cardea's answer to one question: the call lines (turn numbers) and the entries it names (`b<n>`
- * a brief line, `n:<id>` an s18 note, `o:<id>` an own note, `k:<id>` a knowledge entry), only ones it was given.
+ * a brief line, `n:<id>` an assistant's note, `o:<id>` an own note, `k:<id>` a knowledge entry), only ones it was given.
  * At most 600 characters, outside text of the origin `companion_note`; it went to the call's wall before it was
  * published, so the outside step can never carry it into the room.
  */

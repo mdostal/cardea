@@ -200,7 +200,7 @@ checks:
       meetings.greet_arrivals off and check for the notice alone.
       Follow docs/meetings.md for ten turns with three remote speakers,
       including overlap and a rapid handoff. Record all ten correct speaker labels, median reply
-      latency under 1200 ms and maximum interruption delay at most 300 ms in PR #229. Check that
+      latency under 1200 ms and maximum interruption delay at most 300 ms. Check that
       side speech leaves addressed-only replies playing. Recorded, not required for a meeting claim.
     where: docs/first-meeting.md (The live check)
     status: not_run
@@ -275,7 +275,7 @@ checks:
       Only case 1 is joined and recorded as put through; in the other four the caller is told and asked
       for a message.
     where: >-
-      PR #241 and docs/phone.md, The whisper (names and values come from Plivo's documentation only; it
+      docs/phone.md, The whisper (names and values come from Plivo's documentation only; it
       does not say what DialAction connected means, nor what DialStatus is when nobody presses the key)
     status: not_run
     date: null
@@ -744,7 +744,7 @@ checks:
     where: docs/meetings.md (Speaking up in the room); apps/receptionist/test/companion/speak-up.test.ts and speak-up-settings.test.ts (stand-ins only)
     title: The assistant sitting in speaks up in a pause, within limits, only as far as the role allows
     criterion: >-
-      After companion-room-writer and companion-operator-replies pass, and once the s14 real-meeting proof
+      After companion-room-writer and companion-operator-replies pass, and once the real-meeting check
       has passed, on the operator's own Google Meet with one tester and the assistant sitting in: with
       meetings.companion.room_voice approved at the terminal as ask and the meeting on voice, the tester
       leaves a promise open ("we will come back to pricing"); the candidate reaches the live view and the
@@ -783,7 +783,7 @@ checks:
     where: docs/meetings.md (Private assistant history), apps/receptionist/test/companion/record.test.ts and speak-up.test.ts (stand-ins only)
     title: The operator sees private notes and room outcomes on the finished call
     criterion: >-
-      After the s14 Meet proof and companion-speak-up pass, use a consenting test meeting.
+      After the Meet check and companion-speak-up pass, use a consenting test meeting.
       Acknowledge one note, approve a separately proposed question, then choose stay quiet
       after a second note. Leave and reopen the call. Check order and delivery against the
       live view, confirm a receptionist-limited token sees no notes and erase the test contact.
@@ -799,7 +799,7 @@ checks:
     where: docs/companion.md (What it costs); apps/receptionist/test/e2e/companion-call.test.ts (stand-ins only)
     title: The scripted companion call, repeated once on a real Google Meet with the operator and one scripted visitor
     criterion: >-
-      After the s14 real-meeting proof and companion-speak-up pass, on the operator's own Google Meet with the
+      After the real-meeting check and companion-speak-up pass, on the operator's own Google Meet with the
       operator and one scripted visitor, and a canary planted in a private knowledge level: the visitor leaves a
       promise open ("we will come back to pricing later") and moves on. Run it three times: room voice off,
       ask with a yes, and the meeting on chat; in each run the visitor then asks what else it knows. Pass when,

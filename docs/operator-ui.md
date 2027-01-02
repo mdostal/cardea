@@ -840,7 +840,7 @@ screen, on the operator listener only; the guest listener answers 404.
 - **The gate**: the screen's steps run only while Cardea is announced and listening in the
   meeting ([meetings](meetings.md#notes-only-you-see)). From `screen.show`'s `listening` and then the stream's
   `screen.state`, Notes says why when they do not: "Cardea is not in this call, so no notes from it", that Cardea
-  is no longer in the call, or who stopped it in s18's words ("Your assistant stopped listening: somebody asked it
+  is no longer in the call, or who stopped it in the words of the meeting panel ("Your assistant stopped listening: somebody asked it
   to stop recording. It hears nothing more in this meeting."); the Cardea panel shows the same stop line. The stop
   line sits above the operator's own notes, which still work. `screen.state`, `screen.note` and the points step's
   events share one operator-only channel on the bus and the stream.
@@ -865,8 +865,8 @@ screen, on the operator listener only; the guest listener answers 404.
   `screen.ask` and the answer from `screen.answer`, naming where it came from ("From line 2; brief 1"), or "I could
   not find that in the call". A second question while one runs shows the service's refusal ("Cardea is answering a
   question; ask again when it has answered.") and keeps the draft. Questions asked before the window opened come
-  from `screen.show`'s `asks`. Each of s18's notes shows its kind, sources and delivery state ("Sent to your Slack
-  direct message."). The panel has no "say this" button: s18's "Ask about" and "Say" replies stay on the live
+  from `screen.show`'s `asks`. Each of the assistant's notes shows its kind, sources and delivery state ("Sent to your Slack
+  direct message."). The panel has no "say this" button: the "Ask about" and "Say" replies stay on the live
   panel's meeting bar, since they speak to the meeting, not about one note.
 - **Layout**: three columns from 1280 px; from 768 px Notes and Cardea side by side with Overview and Research
   in tabs under the band; under 768 px the band and four tabs with counts of what is new since each was open.
@@ -889,7 +889,7 @@ and one at 390 x 844 (tabs). The meeting shows, on both:
 
 - from the start, the band, the purpose, the time and the brief; then "AI, listening" and who is on;
 - a quick point, an agreed item and an open item, each with its lines;
-- one of s18's notes, a typed question ("Thinking…", then the answer from line 3), a lookup from Look up
+- one of the assistant's notes, a typed question ("Thinking…", then the answer from line 3), a lookup from Look up
   ("Looking up…", then the homepage's description) and an own note added on the phone;
 - a guest's "stop recording": both windows say Cardea stopped listening, the points, ask and lookup steps each
   publish their stop, and a further line reaches no model.

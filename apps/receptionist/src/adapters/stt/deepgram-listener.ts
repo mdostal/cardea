@@ -20,7 +20,7 @@ export const DEEPGRAM_MODEL = 'nova-3';
 export const DEEPGRAM_ENDPOINTING_MS = 400;
 /**
  * The gap in words after which Deepgram sends `UtteranceEnd`, in milliseconds (its minimum). A lone short word
- * ("Done.", "Restarted.") may never get `speech_final`; its final result is sent on `UtteranceEnd` (S21).
+ * ("Done.", "Restarted.") may never get `speech_final`; its final result is sent on `UtteranceEnd`.
  */
 export const DEEPGRAM_UTTERANCE_END_MS = 1000;
 /** Audio held while the socket opens, or waiting in it, before the stream ends with `overflow`. */

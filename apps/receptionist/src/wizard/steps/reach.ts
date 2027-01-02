@@ -60,7 +60,7 @@ export function reachesByPhone(answers: Answers): boolean {
 }
 
 // The phone comes first: fifteen of thirty simulated personas who chose to set up the phone left
-// "Answer a phone number?" on its preselected no when it was the second question (f05).
+// "Answer a phone number?" on its preselected no when it was the second question.
 export const REACH_STEP: CoreWizardStep = {
   id: REACH_STEP_ID,
   title: 'How do people reach it?',
@@ -91,7 +91,7 @@ export const REACH_STEP: CoreWizardStep = {
 
 /**
  * The reach step for these answers. Once the operator chose "set up now" for the phone provider, the phone is
- * suggested, so Next sets up the phone they came for (walkthrough #3; persona finding f05). Enter
+ * suggested, so Next sets up the phone they came for. Enter
  * at the section skips it, so Enter through setup still gives no phone; a script still takes "not now".
  */
 export function reachStep(answers: Answers): CoreWizardStep {

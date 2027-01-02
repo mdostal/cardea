@@ -4,7 +4,7 @@
 // answers file holds, what `cardea settings` stores, and what the browser shows under "Technical
 // names" and the terminal on "?".
 //
-// The persona simulation (f06, f09, f11, f27, f35) found that fourteen of thirty simulated
+// The persona simulation found that fourteen of thirty simulated
 // operators stopped at options shown as `own_url`, `llm.google` or `memory.mcp`. Every adapter
 // has an entry here (a test holds every registered one to it), and so does every choice of a wizard
 // field whose values are not plain words.
@@ -466,7 +466,7 @@ export const FIELD_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string
     first_match: { label: 'The first number found', about: 'A script buys the first number its search finds.' },
   },
   'reach.carrier': {
-    // Deepgram named for what it is (f22).
+    // Deepgram named for what it is.
     sinch: {
       label: 'Sinch',
       about:

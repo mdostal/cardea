@@ -1,8 +1,8 @@
 // The ask step of the call screen: the operator types a question to Cardea and
-// gets one short answer that names its sources. It is an inside step of the internal role, modelled on the s18 inside
+// gets one short answer that names its sources. It is an inside step of the internal role, modelled on the meeting's inside
 // step (notice.ts) and the points step: one model call per question with no tools, under fixed rules it cannot
 // change. It reads the call so far (the last 8,000 tokens or so, the lines numbered as the points step numbers them),
-// the operator's own notes, the brief, the s18 notes and the inside knowledge levels granted, all as marked data.
+// the operator's own notes, the brief, the assistant's notes and the inside knowledge levels granted, all as marked data.
 //
 // One question at a time per call: a second one while the first is answered is refused ("Cardea is answering a
 // question"). The question is published at once (`screen.ask`), so the screen shows "Thinking" before the model
@@ -72,7 +72,7 @@ export interface AskEntry {
 export interface AskSources {
   /** The meeting's brief lines, named `b1`, `b2`, …. */
   brief?: () => readonly string[];
-  /** The inside assistant's s18 notes of this meeting. */
+  /** The inside assistant's notes of this meeting. */
   notes?: () => readonly { id: string; text: string }[];
   /** The operator's own notes of this meeting. */
   ownNotes?: () => Promise<readonly { id: string; text: string }[]>;

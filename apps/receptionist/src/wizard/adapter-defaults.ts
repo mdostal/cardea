@@ -28,7 +28,7 @@ export const ADAPTER_FIELD_DEFAULTS: Readonly<Record<string, Readonly<Record<str
     'channel.phone-twilio': Object.freeze({
       // The operator presses a key before a caller is connected, so a voicemail never takes the call.
       whisperAccept: true,
-      // Shown in the box, so nobody types the default to be safe (f42).
+      // Shown in the box, so nobody types the default to be safe.
       maxConcurrentCalls: String(DEFAULT_MAX_CONCURRENT_CALLS),
       // Incoming calls are checked with the token of the account the number is on.
       same_account_as_number: true,

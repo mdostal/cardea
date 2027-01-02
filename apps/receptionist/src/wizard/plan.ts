@@ -422,7 +422,7 @@ const offeredIds = (adapters: readonly AdapterDescriptor<string>[]) => adapters.
 
 /**
  * The booking choice names the calendar just chosen, and the booking service of the same name when
- * there is one (f39: five simulated personas looked for their calendar on this screen).
+ * there is one (five simulated personas looked for their calendar on this screen).
  */
 export function calendarForBooking(answers: Answers, bookingIds: readonly string[]): string | undefined {
   const calendar = answers[`adapters.${CALENDAR_CAPABILITY}`];
@@ -496,8 +496,8 @@ function choiceStep(
   }
   const piece = isStackPiece(ask.capability);
   const key = adapterChoiceKey(ask.capability);
-  // What the piece is for, the recommended one with why, and that an optional piece may stay unset
-  // (f08, f09, f11, f17). Each option then reads by its label, what it is for, and its cost
+  // What the piece is for, the recommended one with why, and that an optional piece may stay unset.
+  // Each option then reads by its label, what it is for, and its cost
   // and speed; the ids are shown only on request.
   const recommended = piece ? recommendedFor(ask.capability, context.answers) : null;
   const marked = recommended !== null && ids.includes(recommended) ? recommended : null;

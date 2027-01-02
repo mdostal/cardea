@@ -128,7 +128,7 @@ export function invitationsStep(kept?: InvitationsAsk): CoreWizardStep {
   return {
     id: INVITATIONS_STEP_ID,
     title: 'Which meetings may it join?',
-    // Says these screens are about meetings, not calls, and keeps the choice short (f23, f38).
+    // Says these screens are about meetings, not calls, and keeps the choice short.
     help: [
       'This is about online meetings only; phone calls are not affected.',
       'It joins only the ones you pick here. Everything else on your calendar is ignored and not kept.',
@@ -159,7 +159,7 @@ export function inviteAddressStep(kept?: InvitationsAsk, proposed?: string, opti
   return {
     id: INVITE_ADDRESS_STEP_ID,
     title: 'Which email address do you invite?',
-    // Which address, in words (f31).
+    // Which address, in words.
     help: [
       'You add this address as a guest when you want the assistant in a meeting.',
       'Use an address for the assistant, not your own. Cardea does not create a mailbox for it.',
@@ -193,7 +193,7 @@ export function openingLineStep(kept?: InvitationsAsk, brand?: string): CoreWiza
     id: OPENING_LINE_STEP_ID,
     title: 'What does it say first in a meeting?',
     help: [
-      // What to do, not the regulation (f33, f38).
+      // What to do, not the regulation.
       'These are its first words when it joins an online meeting. Phone calls have their own greeting.',
       'Not sure? Keep the standard line. Some places, such as the EU, ask that it also says it is an AI: add that to the line if you need it.',
       '{name} and {answers_for} are filled in for you. If the meeting is recorded, it says so right after.',

@@ -21,7 +21,7 @@ import {
 } from '../calls/judge-facts.js';
 import type { MissingPiece, ReadyPiece } from './readiness.js';
 
-/** The bar a rehearsal must clear before a person is asked to test, and a test call to pass (s16 plan). */
+/** The bar a rehearsal must clear before a person is asked to test, and a test call to pass. */
 export const TEST_CALL_BAR = { overall: 70, area: 50 } as const;
 
 /** The pass numbers every brief carries, in plain words. */

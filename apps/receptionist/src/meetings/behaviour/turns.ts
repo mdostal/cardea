@@ -55,7 +55,7 @@ const SHORT_WORDS = 3;
 const PIECE_WORDS = 4;
 
 /**
- * The closed list of words that say a requested step is done (S21). After a request they are an answer,
+ * The closed list of words that say a requested step is done. After a request they are an answer,
  * never a fragment: "Restarted." after "Restart Cardea and tell me when it is back".
  */
 export const DONE_WORDS: ReadonlySet<string> = new Set([

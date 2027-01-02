@@ -12,7 +12,7 @@
 //   under the band. Under 768 px: the band, then four tabs with counts of what is new since each was last open.
 //
 // - The gate: the screen's steps run only while Cardea is announced and listening. Otherwise
-//   Notes and Cardea say why: not in this call, no longer in it, or who stopped it, in s18's words.
+//   Notes and Cardea say why: not in this call, no longer in it, or who stopped it, in the words of the meeting panel.
 // - The points step: Notes lists Cardea's quick points, pinned first, each with Hide and Pin
 //   (`screen.point.hide`, `.pin`); the Overview lists what is agreed and still open, each naming its line;
 //   Research lists the names and sites heard. The band says the screen's spend, "Notes and answers: 12¢ of 40¢ so
@@ -22,7 +22,7 @@
 //   its host and time.
 // - Asking Cardea: the Cardea panel has a question box above its notes; "Thinking…" shows at once
 //   and the answer names the lines and entries it came from. Each note shows its delivery state. The panel
-//   has no "say this" button; s18's replies stay on the live panel's meeting bar, as they target the meeting, not
+//   has no "say this" button; the private replies stay on the live panel's meeting bar, as they target the meeting, not
 //   one note.
 //
 // Names, the purpose and the notes are outside text and go through `UntrustedText` only.

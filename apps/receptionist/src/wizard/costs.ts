@@ -1,4 +1,4 @@
-// The review's monthly cost line (persona finding f14): what the chosen pieces typically cost a
+// The review's monthly cost line: what the chosen pieces typically cost a
 // month at a stated number of calls, added up from the number, the call minutes, the speech and the model.
 // The figures are the dated ones in `adapters/prices.ts` and the model study's cost of a call; nothing is
 // fetched. Every amount is billed by the provider named, never by Cardea.

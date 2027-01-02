@@ -1,4 +1,4 @@
-// Links the install's one Flayr account with a device code (S20, RFC 8628). Cardea asks Flayr for a code,
+// Links the install's one Flayr account with a device code (RFC 8628). Cardea asks Flayr for a code,
 // a person approves it on Flayr's link page, and Cardea polls until a read key arrives or the code runs out.
 // The key is written to the install's secret store the moment it arrives. Trust rules:
 // - only a person at the terminal (`cardea character flayr link`) or in the signed-in browser (its person

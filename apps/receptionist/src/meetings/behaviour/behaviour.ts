@@ -156,7 +156,7 @@ export const REPEAT_GAP_MS = 10_000;
 const ANSWER_HANDED_MS = 500;
 /** How many of its own last turns a question is not asked again after. */
 export const REPEAT_QUESTION_TURNS = 2;
-/** After it asked somebody to do something and come back, how long a done word answers it (S21). */
+/** After it asked somebody to do something and come back, how long a done word answers it. */
 export const REQUEST_WAIT_MS = 5 * 60_000;
 /** The most of the fragments heard before a turn that is carried into it, in characters. */
 const HELD_MAX_CHARS = 300;
@@ -1194,7 +1194,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
   };
 
   /**
-   * True while its last turn asked somebody to do something and come back (S21): "Restart Cardea and tell
+   * True while its last turn asked somebody to do something and come back: "Restart Cardea and tell
    * me when it is back". Doing it takes longer than answering a question, so the request stays open longer.
    */
   const requestOpen = (): boolean =>

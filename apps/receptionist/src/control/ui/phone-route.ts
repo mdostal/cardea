@@ -165,7 +165,7 @@ interface Shown {
 }
 
 /**
- * What a minute of call typically costs beside each number (persona finding f14): the phone company's
+ * What a minute of call typically costs beside each number: the phone company's
  * dated list price, and the speech when another company bills it. Null for a company Cardea has no price for.
  */
 export interface MinutePrice {

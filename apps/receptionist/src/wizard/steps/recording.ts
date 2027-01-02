@@ -42,7 +42,7 @@ export const ONLY_TEXT_LINE =
 
 /** The consent and retention reminder, shown with the question. */
 // The decision first, then patient and client data, then the details (seven of thirty
-// simulated personas skimmed past the legal text; f41: five hesitated over patient data).
+// simulated personas skimmed past the legal text; five hesitated over patient data).
 export const RECORDING_REMINDER = [
   'Whether the sound of phone calls is recorded. A written transcript is kept either way.',
   // Plainly, what is kept without a recording.

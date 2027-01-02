@@ -455,7 +455,7 @@ const browserConnect: Record<SetupChoice, string> = {
 export type ReviewSurface = 'terminal' | 'browser';
 
 /**
- * What the browser's review says about the keys still needed, once (f114): the finished page has a box for
+ * What the browser's review says about the keys still needed, once: the finished page has a box for
  * each one, and by then the assistant is made.
  */
 export const BROWSER_MODEL_KEY_LINE =
@@ -484,7 +484,7 @@ const MODEL_COMPANY: Readonly<Record<string, string>> = Object.freeze({
 
 /**
  * The provider whose account a key belongs to, by the adapter id's second part, so the browser names the account in
- * plain words before the provider's own term (f116).
+ * plain words before the provider's own term.
  */
 const KEY_PROVIDER: Readonly<Record<string, string>> = Object.freeze({
   twilio: 'Twilio',
@@ -518,7 +518,7 @@ export function plainKeyName(fieldName: string): string | undefined {
 }
 
 /**
- * Keys of one account that two adapters each ask for (f117): Calendly as calendar and as booking takes one
+ * Keys of one account that two adapters each ask for: Calendly as calendar and as booking takes one
  * personal access token with both sets of scopes. They stay two stored secrets; the browser's review lists them once.
  */
 const SHARED_KEYS: readonly { fields: readonly [string, string]; line: string }[] = Object.freeze([
@@ -547,7 +547,7 @@ function keyLines(
   const slug = answers[SLUG_KEY];
   const browser = surface === 'browser';
   const missingNames = new Set(missing.map((field) => field.name));
-  // One account's key asked by two adapters is one line in the browser (f117), on the first of the two.
+  // One account's key asked by two adapters is one line in the browser, on the first of the two.
   const shared = browser ? SHARED_KEYS.filter((pair) => pair.fields.every((name) => missingNames.has(name))) : [];
   const lines = missing.flatMap((field) => {
     const pair = shared.find((one) => one.fields.includes(field.name));

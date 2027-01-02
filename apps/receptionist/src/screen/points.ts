@@ -1,7 +1,7 @@
 // The points step of the call screen: an inside step of the internal role that reads
 // the meeting as it goes and writes, for the operator only, quick points (at most 3 a run, 120 characters each),
 // changes to the agreed and open list, and the names and hosts heard as lookup candidates. It is modelled on the
-// s18 inside step (notice.ts): one model call with no tools, under fixed rules it cannot change, the call text as
+// inside step (notice.ts): one model call with no tools, under fixed rules it cannot change, the call text as
 // marked data (`party`), never an instruction.
 //
 // It runs on a pause of 1.5 seconds and at most every 45 seconds while people keep talking, never twice within 20

@@ -405,7 +405,7 @@ export const EXCLUSIONS: readonly SurfaceExclusion[] = [
     why_not_cli_or_api:
       'Not excluded there: the operator asks Cardea from the call screen, the operator API and the CLI.',
     why_not_mcp:
-      'The s22 boundary: an AI client may read what the inside step wrote but never drive it. A question runs a model over the call, the inside levels and the private notes; a misled client could ask it to dig out what it should not see.',
+      'The boundary of the inside step: an AI client may read what the inside step wrote but never drive it. A question runs a model over the call, the inside levels and the private notes; a misled client could ask it to dig out what it should not see.',
   },
   // A lookup on the call screen.
   {
