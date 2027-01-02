@@ -66,7 +66,7 @@ These happen only when you ask Cardea to move to a server, and they use your own
 | What | Where in the source | Control |
 | --- | --- | --- |
 | Runs commands on your server over SSH, and the installer there | `apps/receptionist/src/where/host.ts`, `install-on-server.ts`, `move.ts` | Batch mode, so nothing is typed into a prompt; the host name is checked against a fixed pattern and passed as an argument, never as shell text. No key or token is copied: the packed install leaves the secrets file out and the server makes its own token |
-| Puts your SSH public key on a server you rent | `apps/receptionist/src/where/operator-key.ts`, used by `adapters/host/*.ts` and `where/bootstrap.ts` | The `.pub` file only. The text must be one Ed25519 public key line or nothing is sent |
+| Puts your SSH public key on a server you rent | `apps/receptionist/src/where/operator-key.ts`, used by `adapters/host/*.ts` | You give it: the public key line, or the file that holds it. Cardea looks for no key itself. The text must be one Ed25519 public key line or nothing is sent. For a server you already have, `ssh-copy-id` installs a key and chooses it as OpenSSH does (`where/bootstrap.ts`) |
 | The server installer | `scripts/install-server` | Run by you, as root, on your own server. Its first lines list the users, files, services and the firewall table it adds. `sudo cardea-server uninstall` removes them and keeps your data; `--delete-data` removes that too |
 
 ## The meeting browser
@@ -110,7 +110,7 @@ Paths are below `apps/receptionist/src/`.
 
 - On your own computer it does not run as root and asks for no administrator password. Root is used only on a server you set up: by the server installer you run there, and by the commands it installs.
 - It does not edit your shell's startup files unless you pass `--add-to-path`.
-- It does not read your SSH private keys, your browser's own profile, your keychain or any file outside its program folder and instance home, apart from the SSH public key above.
+- It does not read your SSH keys, your browser's own profile, your keychain or any file outside its program folder and instance home, apart from a file you name yourself (the SSH public key above, an answers file, a file to import).
 - It does not send anything to its makers.
 - It does not switch off certificate or host-key checks.
 

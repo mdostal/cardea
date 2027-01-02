@@ -17,6 +17,7 @@ import { instanceId, VULTR, vultrDescriptor, vultrPlan, vultrRegion } from '../.
 import { OrderNotPlaced, TotalAboveApproved } from '../../contracts/host.js';
 import { byHand } from '../../where/install-on-server.js';
 import { MoveError } from '../../where/move.js';
+import { GIVE_PUBLIC_KEY, isPublicKeyLine } from '../../where/operator-key.js';
 import { rentSummary } from '../../where/rental.js';
 import { guideLines } from '../../wizard/guide.js';
 import { OperationError } from '../registry.js';
@@ -48,7 +49,18 @@ const offer = z.strictObject({
 });
 const quoteOutput = z.union([offer, z.strictObject({ offers: z.array(offer) })]);
 const rentInput = offer
-  .extend({ slug: slugField, sshKey: resourceId.optional(), address: webName.optional() })
+  .extend({
+    slug: slugField,
+    sshKey: resourceId.optional(),
+    address: webName.optional(),
+    // The operator's SSH public key line, for the providers that install one on the new server (D265).
+    publicKey: z
+      .string()
+      .trim()
+      .max(1024)
+      .refine(isPublicKeyLine, 'Give one Ed25519 public key line (it starts with ssh-ed25519).')
+      .optional(),
+  })
   .refine(
     (v) =>
       v.provider === HETZNER
@@ -62,6 +74,14 @@ const rentInput = offer
               : v.sshKey === undefined && v.plan === 'VPS-2' && z.enum(regions).safeParse(v.region).success,
     'Check provider, region, plan and SSH key ID.',
   )
+  .refine((v) => [IONOS, VULTR, DIGITALOCEAN].includes(v.provider) || v.publicKey === undefined, {
+    message: 'Only an IONOS, Vultr or DigitalOcean rental takes an SSH public key; Hetzner takes --ssh-id.',
+    path: ['publicKey'],
+  })
+  .refine((v) => ![IONOS, VULTR, DIGITALOCEAN].includes(v.provider) || v.publicKey !== undefined, {
+    message: GIVE_PUBLIC_KEY,
+    path: ['publicKey'],
+  })
   // Only OVH US is installed after the order, so only it needs the web name and is told a tax at checkout.
   .refine(
     (v) => v.provider === OVH || (v.address === undefined && v.taxUsd === undefined && v.totalUsd === undefined),

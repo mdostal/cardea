@@ -10,7 +10,7 @@ Each step is one command at the terminal. Every command is also an operation on 
 
 - Cardea is installed and `cardea doctor` passes on your computer. If not, start with the README ("Install in five minutes") and [first-receptionist.md](first-receptionist.md).
 - You know the short name (slug) of the receptionist you want to move: `cardea receptionist list`.
-- For a server: an SSH key in your SSH directory (`id_ed25519` and `id_ed25519.pub`). Make one with `ssh-keygen -t ed25519` if you do not have those files yet.
+- For a server: an SSH key pair of your own. `ssh-keygen -t ed25519` makes one if you have none, and says where it saved the public key (a file ending in `.pub`). Cardea does not look for your key: where a provider needs it, you name that file.
 
 ## 1. Choose where it runs
 
@@ -115,7 +115,7 @@ cardea approve <id>
 cardea host inspect <id> --provider host.vultr                     # wait for running / active
 ```
 
-Hetzner also needs `--ssh-id <key-id>` (the SSH key you registered in the project); the others install `id_ed25519.pub` for you. Hetzner, DigitalOcean and IONOS need a key even for the quote; Vultr does not. When the server is running, find its address in the provider's console, log in as root, make a normal user and prepare it as in 2b, then run `cardea where move <slug> --host <user>@<address>`.
+Hetzner also needs `--ssh-id <key-id>` (the SSH key you registered in the project). IONOS, Vultr and DigitalOcean need `--public-key-file <file>`, the file holding your SSH public key (or `--public-key "<line>"` with the line itself), and install that key on the new server so that you can sign in. Hetzner, DigitalOcean and IONOS need a key even for the quote; Vultr does not. When the server is running, find its address in the provider's console, log in as root, make a normal user and prepare it as in 2b, then run `cardea where move <slug> --host <user>@<address>`.
 
 Keep the ID the rental prints: you need it to stop paying. If a rental breaks after the order was sent, Cardea names the order and keeps `host-pending-<order>.json` in the Cardea home; look for that order at the provider before trying again, then delete the file.
 

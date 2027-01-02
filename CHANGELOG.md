@@ -4,6 +4,7 @@ What each Cardea version can do. A line marked **not proven live** has passed th
 
 ## 0.1.3 (unreleased)
 
+- Renting a server at IONOS, Vultr or DigitalOcean: you now give your SSH public key yourself, with `cardea host rent ... --public-key-file <file>` or `--public-key "<line>"`. Cardea no longer looks in your home folder for a key; without one it rents nothing and says how to give one. Only one Ed25519 public key line is accepted, and it goes to the provider you chose. For a server you already have, `ssh-copy-id` now chooses the key itself. **Changed:** a script that rented at one of these three without naming a key must add the option. Hetzner is unchanged (it uses the key already in your Hetzner account). Tested against stand-ins for the three providers (**not proven live**).
 - When you use the fixed free address, Cardea asks whether its name is known on the internet yet. It now asks a public resolver over https by name (`dns.google`, then `cloudflare-dns.com`) instead of two name servers by number. The answer comes over a checked certificate and also works on a network that lets no outside name server through (**not proven live**).
 - The check of a Telegram bot token in setup goes through the Telegram channel's own client, so one piece of Cardea talks to Telegram instead of two. It still asks Telegram who the bot is, and still changes nothing (**not proven live**).
 - A meeting profile counts as started once Chrome has written anything into its folder. Cardea no longer looks for one of Chrome's own files there (**not proven live**).
