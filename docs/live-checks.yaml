@@ -1186,6 +1186,22 @@ checks:
     evidence: null
     claims:
       - now holds back
+  - id: meeting-still-and-paced
+    tickets: [PANT-4924]
+    where: >-
+      docs/meeting-welcome.md (The opening's pacing); apps/receptionist/test/meetings/welcome.test.ts,
+      apps/receptionist/test/adapters/meet-browser/talking-camera.test.ts (scripted joiner)
+    title: A still portrait, a patient opening and paced answers in a real Google Meet
+    criterion: >-
+      In a Google Meet of our own with a character that has only a still portrait: the portrait stays still with no
+      bob, drawn mouth or rings. The first guest in hears nothing for about 2.5 seconds, then the opening and "Are we
+      expecting anyone else to join?", and with no answer the silence line 30 seconds later. A guest who pauses mid
+      sentence after "and" is not cut off, and a question the guest declined is not asked again.
+    status: not_run
+    date: null
+    evidence: null
+    claims:
+      - still portrait
   - id: meeting-listen-or-run
     tickets: [PANT-4301]
     where: docs/meetings.md (Listen only, take part, or run the meeting; When it cannot hear); apps/receptionist/test/meetings/listen-or-run.test.ts and deaf.test.ts (scripted joiner)

@@ -149,7 +149,9 @@ describe('only listening, it answers its name and nothing after it', () => {
     await home.say('I like it.', 'Dana Sample');
     const asked = home.modelRequests().length;
     expect(await home.say(`${NAME}, are you a real person?`, GUEST)).toEqual([meetingNotPersonLine(NAME, NAME)]);
-    expect(await home.say('Is the assistant a real person?', 'Dana Sample')).toEqual([meetingNotPersonLine(NAME, NAME)]);
+    expect(await home.say('Is the assistant a real person?', 'Dana Sample')).toEqual([
+      meetingNotPersonLine(NAME, NAME),
+    ]);
     expect(home.modelRequests()).toHaveLength(asked);
   });
 });

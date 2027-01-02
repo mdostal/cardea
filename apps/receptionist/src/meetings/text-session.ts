@@ -385,7 +385,10 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   async function converse(): Promise<void> {
     const held = current;
     const duplexed = () =>
-      held.realtime !== undefined && deps.duplex !== undefined && media.pcm !== undefined && deps.onlyListens?.() !== true;
+      held.realtime !== undefined &&
+      deps.duplex !== undefined &&
+      media.pcm !== undefined &&
+      deps.onlyListens?.() !== true;
     // Listening starts before the welcome, so an answer to it is heard and not only read from the captions (PANT-4924).
     let listening = false;
     if (deps.welcome && held === conversation && media.listen && !duplexed()) {

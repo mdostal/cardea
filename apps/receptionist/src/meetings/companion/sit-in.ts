@@ -67,7 +67,8 @@ export function companionLines(sit: CompanionSit, sound = false): CompanionLines
       ? `${name}, an automated note-taker, is listening and taking notes, and the audio of this meeting is being recorded. Say "stop recording" and both stop.`
       : `${name}, an automated note-taker, is listening and taking notes. Say "stop recording" and I stop listening.`,
     notPerson:
-      (sit.notPersonLine && oneLine(sit.notPersonLine)) || `No, I am not a person. I am ${name}, an AI assistant, only listening.`,
+      (sit.notPersonLine && oneLine(sit.notPersonLine)) ||
+      `No, I am not a person. I am ${name}, an AI assistant, only listening.`,
   };
 }
 
