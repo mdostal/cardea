@@ -245,6 +245,7 @@ describe('R0.16 wizard plan (B6.1, B6.7)', () => {
       'outreach_check',
       'contacts_sink',
       'crm',
+      'contact_check',
       'lookup',
       'phone_agent',
       'send_approvals',

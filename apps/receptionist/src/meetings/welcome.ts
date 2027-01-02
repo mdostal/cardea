@@ -6,6 +6,23 @@ import { asksToLeave } from './behaviour/leave-phrase.js';
 import type { TextSessionTimers } from './text-session.js';
 import { LineRefused, type LineRight } from './voice-gate.js';
 
+/** Asked of a room where everybody invited is already here; nothing else is said with it (PANT-4924). */
+export const EXPECTING_QUESTION = 'Are we expecting anyone else to join?';
+/** Said when the room stayed quiet after `EXPECTING_QUESTION`, before the purpose is asked. */
+export const EXPECTING_SILENCE_LINE =
+  "Well, I didn't hear anything, so I'm taking that as no one else is joining. Please feel free to interrupt me and let me know if I'm mistaken.";
+/** How long the room is given to answer `EXPECTING_QUESTION`. */
+export const EXPECTING_PAUSE_MS = 30_000;
+/** After the question is played: the last of it still reaches the room over the meeting's own link. */
+export const EXPECTING_SETTLE_MS = 1_500;
+/** How long it waits for somebody the room said is coming. */
+export const COMING_WAIT_MS = 120_000;
+/**
+ * The first guest into an empty room is given this long before anything is said: their meeting audio is still
+ * connecting, and whoever comes in right behind them arrives to the whole greeting (PANT-4924).
+ */
+export const ARRIVAL_SETTLE_MS = 2_500;
+
 export interface Welcome {
   guests(): number | undefined;
   expected: number;
@@ -241,7 +258,10 @@ export async function welcomeRoom(
   });
   try {
     while (!signal.aborted) {
+      const empty = !count();
       await until(() => count() > 0);
+      if (signal.aborted) return false;
+      if (empty) await until(() => false, ARRIVAL_SETTLE_MS);
       if (signal.aborted) return false;
       if (!count()) continue;
       const present = count();
@@ -253,7 +273,8 @@ export async function welcomeRoom(
         return !signal.aborted;
       }
       if (more <= 0) {
-        await say(`${hello.notice} Are we expecting anyone else? ${hello.purpose}`.trim(), 'required');
+        // The purpose waits for the answer (`text-session.ts`): asked together, nobody answers the first question.
+        await say(`${hello.notice} ${EXPECTING_QUESTION}`.trim(), 'required');
         if (!signal.aborted) {
           onAskedExpecting?.();
           welcome.started();

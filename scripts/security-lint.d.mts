@@ -18,3 +18,5 @@ export function judge(
 ): { refused: Array<Finding & { path: string }>; stale: string[] };
 export const SELF: string[];
 export function gateFindingsUnder(top: string): { found: Array<Finding & { path: string }>; files: number };
+/** Problems for allow entries that list a gate rule and match a path the download archive holds. */
+export function gateEntriesInArchive(entries: AllowEntry[], archived: string[]): string[];

@@ -784,6 +784,7 @@ const STAYS_HOME: ReadonlySet<string> = new Set([
   'translation.llm',
   'contacts_sink.none',
   'crm.none',
+  'contact_check.none',
   'lookup.none',
 ]);
 

@@ -1,5 +1,5 @@
 // The capability ids of the application (D30 to D32, D59, B4.26). The engine declares `secrets`, `memory`,
-// `llm`, `stt` and `tts`; the application reserves twenty more. `channel` is one capability with two
+// `llm`, `stt` and `tts`; the application reserves twenty-one more. `channel` is one capability with two
 // kinds, `message` and `live`. `translation` (D48) and `room_sound` (D79) are optional and off by default. `storage` (D59)
 // is install-level: where backups, exports and recordings are kept. `crm` (s21-crm-gigradar) is read-only: a
 // pipeline's suggestion for the value rating, never a CRM Cardea keeps (D87). `lookup` (s24-research) reads one
@@ -8,10 +8,11 @@
 // `calls` and `meetings` do not exist. `send_approvals` (PANT-3807) files what Cardea
 // would send in the owner's name with an approval service such as Human Review: optional, none by default.
 // `meeting_transcript` (s45-after, proposed D184) fetches the transcript a meeting service made itself, after the
-// meeting: its adapters are entries of `meetings.joiners`, never a choice of their own.
+// meeting: its adapters are entries of `meetings.joiners`, never a choice of their own. `contact_check` (PANT-4920)
+// is asked before a first message to somebody: free, hold or taken; optional, none by default.
 import { ENGINE_CAPABILITY_IDS, type EngineCapabilityId } from '@cardea/conversation';
 
-/** The twenty capabilities the application reserves on top of the engine's. */
+/** The twenty-one capabilities the application reserves on top of the engine's. */
 export const APPLICATION_CAPABILITY_IDS = Object.freeze([
   'channel',
   'numbers',
@@ -29,6 +30,7 @@ export const APPLICATION_CAPABILITY_IDS = Object.freeze([
   'outreach_check',
   'contacts_sink',
   'crm',
+  'contact_check',
   'lookup',
   'phone_agent',
   'send_approvals',
@@ -37,7 +39,7 @@ export const APPLICATION_CAPABILITY_IDS = Object.freeze([
 
 export type ApplicationCapabilityId = (typeof APPLICATION_CAPABILITY_IDS)[number];
 
-/** All twenty-five capability ids: the engine's five, then the application's twenty. */
+/** All twenty-six capability ids: the engine’s five, then the application’s twenty-one. */
 export const CAPABILITY_IDS: readonly CapabilityId[] = Object.freeze([
   ...ENGINE_CAPABILITY_IDS,
   ...APPLICATION_CAPABILITY_IDS,

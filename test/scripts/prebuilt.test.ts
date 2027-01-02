@@ -13,7 +13,7 @@ import { isPrebuilt, PREBUILT } from '../../scripts/prebuilt.mjs';
 const scripts = fileURLToPath(new URL('../../scripts/', import.meta.url));
 
 /** A checkout in miniature with the real build and sign scripts; compiling writes the two files a release needs. */
-function checkout() {
+function checkout(more: Record<string, string> = {}) {
   const root = mkdtempSync(join(tmpdir(), 'cardea-prebuilt-'));
   const put = (path: string, text: string) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -44,8 +44,11 @@ function checkout() {
      for (const page of ['dist', 'dist-demo']) writeFileSync('apps/operator-ui/' + page + '/index.html', '<p>page</p>');
      writeFileSync('compiled', 'yes');`,
   );
-  for (const file of ['build.mjs', 'prebuilt.mjs', 'release-sign.mjs'])
+  // Signing runs the archive check first (D262); the check and its rule table are tooling a release leaves out.
+  for (const file of ['build.mjs', 'prebuilt.mjs', 'release-sign.mjs', 'security-lint.mjs', 'security-rules.mjs'])
     cpSync(join(scripts, file), join(root, 'scripts', file));
+  put('.gitattributes', '/scripts/security-*.mjs export-ignore\n');
+  for (const [path, text] of Object.entries(more)) put(path, text);
   const git = (...args: string[]) => execFileSync('git', ['-C', root, ...args], { stdio: 'pipe' });
   git('init', '-q');
   git('add', '.');
@@ -96,6 +99,23 @@ it('the signed release holds the compiled program, and building it compiles noth
 
   // The same tag gives the same archive.
   expect(signRelease(t, join(t.root, 'again')).archive.equals(archive)).toBe(true);
+});
+
+it('signs no tag whose archive holds a line a gate rule matches (PANT-4975)', () => {
+  // A host that takes anything from anyone, in a file the release would hold.
+  const t = checkout({ 'apps/receptionist/src/notes.js': '// posts to https://webhook.site/example\n' });
+  const out = join(t.root, 'out');
+  let said = '';
+  try {
+    signRelease(t, out);
+  } catch (error) {
+    const { stdout, stderr } = error as { stdout?: Buffer; stderr?: Buffer };
+    said = `${stdout}${stderr}`;
+  }
+  expect(said).toContain('apps/receptionist/src/notes.js:1 gate-drop-service');
+  expect(said).toContain('it was not signed');
+  expect(existsSync(join(out, 'cardea-1.2.0.tar.gz'))).toBe(false);
+  expect(existsSync(join(out, 'cardea-1.2.0.tar.gz.sig'))).toBe(false);
 });
 
 it('compiles as before when a source changed, when a compiled file is missing, and in a checkout', () => {

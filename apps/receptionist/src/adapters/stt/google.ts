@@ -16,15 +16,19 @@ const endpoint =
 const PAUSE_MS = 400;
 /**
  * The pause Google itself waits out before it writes down what it heard (PANT-3627). It sends no words before that,
- * so a short one brings them sooner; whether the turn is over is still decided here, by `pauseMs`.
+ * so a short one brings them sooner; whether the turn is over is still decided here, by `pauseMs`. At 200 ms a breath
+ * mid-sentence closed the piece and a meeting was cut into (PANT-4924).
  */
-const GOOGLE_PAUSE_MS = 200;
+const GOOGLE_PAUSE_MS = 400;
 /** This many digits in one run are a whole phone number: nothing more is waited for. */
 const WHOLE_NUMBER = /(?:\d[\s().,-]*){10}$/;
-/** Somebody answering an open question stops to think between sentences: a setup interview waits this long. */
-export const THINKING_PAUSE_MS = 1100;
+/**
+ * Somebody answering an open question stops to think between sentences: a setup interview and a meeting wait this
+ * long (PANT-4924).
+ */
+export const THINKING_PAUSE_MS = 1200;
 /** Extra silence allowed between parts of a number or an unfinished clause. */
-const CONTINUATION_MS = 1200;
+const CONTINUATION_MS = 1900;
 /**
  * Quiet this long after a voice, by the frames' own count, and the words heard so far are told as `quiet`
  * (PANT-3435): the model can start on them while Google waits out its pause.

@@ -594,7 +594,8 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3170 live face on the Meet camera 
     // The still picture's own blue disc, not the body's red one and not the bare background.
     expect(now.middle[2]).toBeGreaterThan(150);
     expect(now.middle[0]).toBeLessThan(130);
-    expect(now.letters).toBeGreaterThan(50);
+    // The name in the quiet sign, which a still portrait wears instead of the old corner badge (PANT-4924).
+    expect(now.letters).toBeGreaterThan(20);
     expect(await stats(page)).toMatchObject({ onStills: true, permanent: true });
   }, 60_000);
 

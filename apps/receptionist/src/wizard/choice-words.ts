@@ -59,6 +59,11 @@ export const CHOICE_WORDS: Readonly<Record<string, ChoiceWords>> = Object.freeze
     purpose:
       'A pipeline you already keep, such as GigRadar, suggests how much each booking is likely worth. Skip it to rate from Cardea’s own signals.',
   },
+  contact_check: {
+    name: 'Contact check',
+    purpose:
+      'Before a first message to somebody, asks a shared check such as GigRadar whether anybody may write to them. Skip it to write without asking.',
+  },
   lookup: {
     name: 'Look-ups',
     purpose:

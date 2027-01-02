@@ -52,6 +52,12 @@ export type ItemState = (typeof ITEM_STATES)[number];
 /** States after which nothing more is done for a person. */
 export const FINAL_STATES: readonly ItemState[] = ['closed', 'skipped', 'cancelled'];
 
+/**
+ * Who submits a dispatch the receptionist made for a person who asked during a call (the one-pager). Its
+ * message answers a conversation they opened, so the shared contact check is not asked (PANT-4920).
+ */
+export const RECEPTIONIST_VIA = 'receptionist';
+
 /** Why a person was not messaged. Fixed words: a pipeline can branch on them. */
 export const SKIP_REASONS = [
   'observe_only',
@@ -65,6 +71,8 @@ export const SKIP_REASONS = [
   'could_not_prepare',
   'unsupported_channel',
   'dropped',
+  /** The shared contact check (PANT-4920) says another tool or person already has them, or they said no. */
+  'contact_taken',
 ] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
 
