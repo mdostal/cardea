@@ -21,6 +21,7 @@
 import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PROJECT } from '../apps/receptionist/src/project.ts';
 import { checkClaims, checkReleaseNotes, loadLedger, validateLedger } from './live-checks.mjs';
 import { checkSiteClaims } from './site-build.mjs';
 import { checkStories } from './story-status.mjs';
@@ -740,11 +741,14 @@ export function checkInstallAddresses(root = defaultRoot) {
     // A copy of the documents alone has no version to hold them to.
     return [];
   }
-  const files = globSync(['*.{md,txt}', 'docs/*.md', `docs/release-notes/${version}.md`, 'scripts/site-build.mjs'], {
+  const files = globSync(['*.{md,txt}', 'docs/*.md', `docs/release-notes/${version}.md`], {
     cwd: root,
     exclude: ['CHANGELOG.md'],
   });
-  const address = /mdostal\/cardea\/releases\/download\/v(\d+\.\d+\.\d+[^/]*)\/install(?:-server)?(?![\w.-])/g;
+  const address = new RegExp(
+    String.raw`${PROJECT.repository}/releases/download/v(\d+\.\d+\.\d+[^/]*)/install(?:-server)?(?![\w.-])`,
+    'g',
+  );
   const problems = [];
   for (const file of files.sort()) {
     readFileSync(join(root, file), 'utf8')

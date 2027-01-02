@@ -5,7 +5,7 @@
 // the CLI, the API and MCP.
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Secret } from '@cardea/conversation';
@@ -16,6 +16,7 @@ import { createMcpServer } from '../../src/control/mcp/server.js';
 import { createOperatorServer } from '../../src/http/operator.js';
 import { operations } from '../../src/operations/index.js';
 import { updateModeOperation } from '../../src/operations/ops/update.js';
+import { PROJECT } from '../../src/project.js';
 import { LINK_REMOVED } from '../../src/tunnel/port.js';
 import { createUpdateServices, nodeBuildScript, type UpdateDeps } from '../../src/update/services.js';
 import { shellTarget } from '../../src/update/target.js';
@@ -255,6 +256,81 @@ function fixture(liveCalls: number, opts: { migrate?: string; build?: string } =
     deps: { root, liveCalls: async () => liveCalls, target: async () => target },
   };
 }
+
+/** The releases page of a GitHub repository as its API answers it, from the files of a release folder. */
+function githubOf(releases: string, asked: string[]): typeof fetch {
+  return (async (input: string | URL | Request) => {
+    const url = String(input instanceof Request ? input.url : input);
+    asked.push(url);
+    if (url.endsWith('/releases/latest')) {
+      const assets = readdirSync(releases).map((name) => ({ name, url: `https://api.github.com/assets/${name}` }));
+      return new Response(JSON.stringify({ tag_name: 'v1.1.0', assets }), { status: 200 });
+    }
+    return new Response(readFileSync(join(releases, url.split('/').at(-1) as string)));
+  }) as typeof fetch;
+}
+
+describe('whose releases an install takes', () => {
+  it("an install with no setting of its own updates from the project's repository", async () => {
+    const f = fixture(0);
+    const asked: string[] = [];
+    const { h, update } = await surfaces({ ...f.deps, fetchImpl: githubOf(f.releases, asked) });
+    expect((await update.settings(h.home)).source).toBe(`github:${PROJECT.repository}`);
+    expect(await update.apply(h.home, {})).toMatchObject({ outcome: 'updated' });
+    expect(f.version()).toBe('1.1.0');
+    expect(asked[0]).toBe(`https://api.github.com/repos/${PROJECT.repository}/releases/latest`);
+  });
+
+  it.each(['api', 'mcp'] as const)(
+    'another source asked for over %s changes nothing until a person approves it',
+    async (surface) => {
+      const { h, update, approvals, call } = await surfaces();
+      const own = (await update.settings(h.home)).source;
+      const body = await call(surface, 'update.source', { source: 'folder:/tmp/other-releases' });
+      expect(body.data.pending_approval.id).toBeTruthy();
+      expect((await update.settings(h.home)).source).toBe(own);
+      expect(await approvals.list()).toMatchObject([{ operation: 'update.source' }]);
+    },
+  );
+
+  it('the services and a script refuse another source that no person confirmed', async () => {
+    const { h, update } = await surfaces();
+    const own = (await update.settings(h.home)).source;
+    for (const via of ['api', 'cli'] as const)
+      await expect(
+        update.setSource(h.home, { source: 'folder:/tmp/other-releases' }, { actor: 'operator', via }),
+        via,
+      ).rejects.toThrow(/terminal/);
+    (h.services as typeof h.services & { update?: typeof update }).update = update;
+    expect((await h.cli(['update', 'source', 'folder:/tmp/other-releases', '--yes'])).code).not.toBe(0);
+    expect((await update.settings(h.home)).source).toBe(own);
+  });
+
+  it('no setting names a signing key, and a key put into the home is not trusted', async () => {
+    const f = fixture(0);
+    const { h, update } = await surfaces(f.deps);
+    for (const key of [
+      'update.source',
+      'update.key',
+      'update.keys',
+      'release_keys',
+      'release-keys',
+      'project.repository',
+    ])
+      expect(await h.services.setInstallSetting(h.home, { key, value: 'x' }, person), key).toMatchObject({ ok: false });
+
+    // Somebody else's release, in a source a person did approve, with their key laid into the home.
+    const theirs = fixture(0);
+    mkdirSync(join(h.home, RELEASE_KEYS_DIR));
+    writeFileSync(
+      join(h.home, RELEASE_KEYS_DIR, 'release.pem'),
+      readFileSync(join(theirs.root, RELEASE_KEYS_DIR, 'release.pem')),
+    );
+    await update.setSource(h.home, { source: `folder:${theirs.releases}` }, person);
+    expect((await update.apply(h.home, {})).outcome).not.toBe('updated');
+    expect(f.version()).toBe('1.0.0');
+  });
+});
 
 describe('an automatic update', () => {
   it('waits while a call is live, then installs once it is quiet', async () => {

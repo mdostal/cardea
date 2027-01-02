@@ -24,11 +24,10 @@ import { checkClaims, loadLedger, NOT_PROVEN, REQUIRED_CHECK_IDS } from './live-
 const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 export const REPO_URL = repositoryUrl();
+/** The version of this checkout, whose installer the page names. */
+const VERSION = JSON.parse(readFileSync(join(defaultRoot, 'package.json'), 'utf8')).version;
 /** Download the installer of the newest release to a file, then run it: the one form the page and the README give. */
-export const INSTALL_STEPS = [
-  `curl -fsSLO ${releasesUrl()}/v0.1.3/install`,
-  'bash install',
-].join('\n');
+export const INSTALL_STEPS = [`curl -fsSLO ${releasesUrl()}/v${VERSION}/install`, 'bash install'].join('\n');
 
 /** The page's content policy. Nothing from another host, no inline script or style, no form, no fetch. */
 export const PAGE_CSP =

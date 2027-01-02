@@ -143,6 +143,7 @@ import { PUBLIC_BASE_URL_KEY, readInstallSetting, speechRoleOf, storedPhoneWirin
 import { startPhoneAgentRefresh } from '../phone-agent/refresh.js';
 import { createPhoneAgentCalls } from '../phone-agent/service.js';
 import { createPhoneAgentServices } from '../phone-agent/services.js';
+import { releasesUrl } from '../project.js';
 import { createRouteBindings } from '../public/binding.js';
 import { createMount, type MountDeps, type RoutedAdapter } from '../public/mount.js';
 import { publicRoutePath } from '../public/route-grammar.js';
