@@ -74,8 +74,8 @@ export function withRunningService(services: OperationServices): OperationServic
     // A process with no calls of its own sends live-call controls to the service (PANT-2787).
     ...(services.takeover === undefined || services.recording === undefined
       ? {
-          inService: (home: HomePath, operation: string, body: Record<string, unknown>) =>
-            askService(home, operation, body, CONTROL_MS),
+          inService: (home: HomePath, operation: string, body: Record<string, unknown>, limitMs?: number) =>
+            askService(home, operation, body, limitMs ?? CONTROL_MS),
         }
       : {}),
     ...(channels === undefined

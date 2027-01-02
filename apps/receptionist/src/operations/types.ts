@@ -605,9 +605,14 @@ export interface OperationServices
    * Runs one operation in the running service of `home`, over its operator API (PANT-2787). Present in a
    * process that holds no live calls (the CLI and stdio MCP), so their live-call and recording controls
    * act on the calls the service holds. Undefined when no service runs on the home; throws when one was
-   * reached and gave no answer in time.
+   * reached and gave no answer in time (`limitMs`, 30 seconds unless given).
    */
-  inService?(home: HomePath, operation: string, body: Record<string, unknown>): Promise<ServiceAnswer | undefined>;
+  inService?(
+    home: HomePath,
+    operation: string,
+    body: Record<string, unknown>,
+    limitMs?: number,
+  ): Promise<ServiceAnswer | undefined>;
   /**
    * Finishes or repeats a receptionist's phone setup from what the setup wizard kept: finds or buys
    * the number (at most once) and binds it. Absent where the build has no phone path wired.
@@ -771,6 +776,14 @@ export interface OperationServices
   dispatch?: DispatchServices;
   /** The daily morning brief (PANT-3340); `channelsOf` only in the running service, which holds the connections. */
   dailyBrief?: DailyBriefServices;
+  /**
+   * The mailbox searches of one receptionist's running mail connections, by connection key (PANT-5010). Only the
+   * running service has them, as it holds the connections; elsewhere `mail.search` and `mail.thread` ask it.
+   */
+  mailFinders?(
+    home: HomePath,
+    slug: Slug,
+  ): readonly { readonly connection: string; readonly finder: import('../contracts/mail-finder.js').MailFinder }[];
 }
 
 /** What `brief.daily.*` needs from the process: a CLI has no connections, so its send is queued. */

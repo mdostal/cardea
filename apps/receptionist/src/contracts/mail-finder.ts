@@ -49,8 +49,11 @@ export interface ThreadMail {
   readonly text: string;
 }
 
-/** The most characters of one mail's text an opened thread gives, and the most mails of one thread. */
-export const THREAD_TEXT_MAX = 20_000;
+/**
+ * The most characters of one mail's text an opened thread gives, and the most mails of one thread. Under the 4096
+ * characters the API and MCP give one untrusted field, so all three surfaces show the same text.
+ */
+export const THREAD_TEXT_MAX = 4_000;
 export const THREAD_MAILS_MAX = 50;
 
 /** A page token or thread token the mailbox did not give out, or one for a mail that is gone. */
