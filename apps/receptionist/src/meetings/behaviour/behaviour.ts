@@ -1674,8 +1674,10 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
         yield* answer(reply);
         return;
       }
-      // A fragment gets no reply of its own: it is kept for the next turn that is answered.
-      if (fragment(text)) {
+      // A fragment gets no reply of its own: it is kept for the next turn that is answered. A bare "Bye!" is a
+      // goodbye, not a fragment: held, it would slip past the goodbyes counted below (PANT-4925).
+      const bye = held === '' && saysGoodbye(text);
+      if (!bye && fragment(text)) {
         held = `${held} ${raw}`.trim().slice(-HELD_MAX_CHARS);
         hearsNow.seen = true;
         inner.noteActivity?.();
@@ -1689,7 +1691,7 @@ export function createMeetingBehaviour(deps: MeetingBehaviourDeps): MeetingBehav
       const greetedBy = greets(`${held} ${text}`.trim());
       // Only a goodbye (PANT-3314): a short thanks and goodbye, not the model and not a cold "I am leaving".
       // Goodbyes in a row (PANT-4925): the second is called out warmly, and at the third it says so and hangs up.
-      if (held === '' && saysGoodbye(text)) {
+      if (bye) {
         goodbyes += 1;
         noteTurn(turn);
         if (goodbyes >= GOODBYES_MAX) {
