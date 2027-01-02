@@ -36,7 +36,7 @@ services:
       - --blurb
       - Design consulting.
       - --no-record-audio
-    restart: 'no'
+    restart: "no"
 
   cardea:
     <<: *hardening

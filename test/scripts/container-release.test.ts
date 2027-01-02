@@ -49,7 +49,7 @@ describe('compose.yaml', () => {
 
   it('sets the volume up once, then starts the service after it', () => {
     expect(Object.keys(compose.services).sort()).toEqual(['cardea', 'setup']);
-    expect((setup?.command as string[])[0]).toBe('init');
+    expect((setup?.command as string[] | undefined)?.[0]).toBe('init');
     expect(setup?.command).toContain('--yes');
     expect(setup?.command).toContain('--no-record-audio');
     expect(cardea?.command).toBeUndefined(); // the image's default command, `start`
@@ -120,8 +120,8 @@ describe('scripts/container-release.mjs', () => {
   it('with --push tags the release version, and latest only when asked', () => {
     const pushed = buildArgs({ ...common, push: true });
     expect(pushed).toContain('--push');
-    expect(pushed.filter((arg, i) => pushed[i - 1] === '--tag')).toEqual([`${IMAGE}:0.1.3`]);
+    expect(pushed.filter((_, i) => pushed[i - 1] === '--tag')).toEqual([`${IMAGE}:0.1.3`]);
     const latest = buildArgs({ ...common, push: true, latest: true });
-    expect(latest.filter((arg, i) => latest[i - 1] === '--tag')).toEqual([`${IMAGE}:0.1.3`, `${IMAGE}:latest`]);
+    expect(latest.filter((_, i) => latest[i - 1] === '--tag')).toEqual([`${IMAGE}:0.1.3`, `${IMAGE}:latest`]);
   });
 });
