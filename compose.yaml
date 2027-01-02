@@ -1,0 +1,52 @@
+# Cardea from the published container image (PANT-5039). In the directory of this file:
+#
+#   docker compose up -d
+#
+# then open http://127.0.0.1:8752/ui/ and sign in with the code from
+# `docker compose exec cardea cardea ui pair`. The README's "Container" section has the rest.
+#
+# `setup` runs `cardea init` once against the volume and exits; on later starts it leaves everything that
+# exists unchanged. Change the brand and the blurb before the first start, or later in the operator page.
+# The image tag is the release version; scripts/container-image.mjs names the image.
+
+name: cardea
+
+x-hardening: &hardening
+  image: ghcr.io/mdostal/cardea:0.1.3
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  volumes:
+    - cardea-data:/data
+
+services:
+  setup:
+    <<: *hardening
+    command:
+      - init
+      - --yes
+      - --receptionist
+      - studio
+      - --brand
+      - Example Studio
+      - --blurb
+      - Design consulting.
+      - --no-record-audio
+    restart: 'no'
+
+  cardea:
+    <<: *hardening
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    # The operator page and API: published to this machine's loopback only, never to every address.
+    ports:
+      - 127.0.0.1:8752:8752
+    restart: unless-stopped
+
+volumes:
+  cardea-data:
