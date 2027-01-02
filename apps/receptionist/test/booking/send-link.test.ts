@@ -18,7 +18,7 @@ import { bookingDb } from '../support/booking-store.js';
 import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-booking.js';
 
 const NOW = Date.parse('2026-12-14T10:00:00.000Z');
-const CONTACT = { contactId: '+15550100123', assurance: 'carrier_attested' } as const;
+const CONTACT = { contactId: '+13035550123', assurance: 'carrier_attested' } as const;
 
 function partyTurn(text: string): Turn {
   return {

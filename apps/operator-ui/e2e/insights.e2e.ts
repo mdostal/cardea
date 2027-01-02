@@ -79,7 +79,7 @@ async function company() {
         const seq = day * 10 + n;
         const caller = (seq * 7) % 23;
         const contactId = `ct_${caller}`;
-        const from = caller === 5 ? null : `+155555501${String(caller).padStart(2, '0')}`;
+        const from = caller === 5 ? null : `+131255501${String(caller).padStart(2, '0')}`;
         const channelId = 'channel.phone-plivo';
         if (seq % 10 < missed) {
           const at = start.toISOString();

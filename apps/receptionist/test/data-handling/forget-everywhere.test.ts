@@ -86,7 +86,7 @@ async function messages(
     heard: 1,
     at: AT,
   });
-  await recordTie(store, salt, contact, { phone: '+15555550144' }, AT);
+  await recordTie(store, salt, contact, { phone: '+13125550144' }, AT);
   const sender = {
     sender_address: of.email,
     sender_name: of.name,

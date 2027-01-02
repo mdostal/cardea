@@ -17,6 +17,31 @@ export function judge(
   options?: { whole?: boolean },
 ): { refused: Array<Finding & { path: string }>; stale: string[] };
 export const SELF: string[];
-export function gateFindingsUnder(top: string): { found: Array<Finding & { path: string }>; files: number };
+/** One exact line of one file that a gate rule may match, with the reason. */
+export interface ListedLine {
+  path: string;
+  rule: string;
+  text: string;
+  reason: string;
+  reviewed?: string;
+}
+export type Listed = Finding & { reason: string };
+export function readListedLines(text: string): { lines: ListedLine[]; problems: string[] };
+export function apartListed(
+  path: string,
+  text: string,
+  findings: Finding[],
+  listed: ListedLine[],
+  used?: Set<ListedLine>,
+): { found: Finding[]; listed: Listed[] };
+export function gateFindingsUnder(
+  top: string,
+  lines?: ListedLine[],
+): {
+  found: Array<Finding & { path: string }>;
+  listed: Array<Listed & { path: string }>;
+  unused: ListedLine[];
+  files: number;
+};
 /** Problems for allow entries that list a gate rule and match a path the download archive holds. */
 export function gateEntriesInArchive(entries: AllowEntry[], archived: string[]): string[];

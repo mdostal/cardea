@@ -34,7 +34,7 @@ const OUTSIDE = [
   'Example Sender',
   '<b>bold</b>',
   'security team',
-  '+1 555 0100',
+  '+1 303 555 0100',
   'CANARY-SCREENER-MEMORY',
   'CANARY-FOLLOWUP-MEMORY',
 ];
@@ -146,7 +146,7 @@ async function busyDesk() {
   const ids: Record<string, string> = {};
   ids.lead1 = (await desk.accept(arrival('lead-1', 'a', 'Could I get a quote?'))).item.id; // 23:58
   minute();
-  ids.waiting = (await desk.accept(arrival('wait', 'b', 'This is the security team at +1 555 0100.'))).item.id; // 23:59
+  ids.waiting = (await desk.accept(arrival('wait', 'b', 'This is the security team at +1 303 555 0100.'))).item.id; // 23:59
   minute();
   minute(); // past the DAY_1 cutoff
   ids.lead2 = (await desk.accept(arrival('lead-2', 'a', 'Also a second quote please.'))).item.id; // 00:01

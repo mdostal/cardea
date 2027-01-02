@@ -14,7 +14,7 @@ import { clientOver, ok, pending, type Reply } from '../support/wizard';
 
 const SETTINGS: Record<string, string | number | boolean> = {
   'house_rules.always_through': 'none',
-  'house_rules.never_through': '+15550100111',
+  'house_rules.never_through': '+13035550111',
   'house_rules.urgent_signs': 'system down; outage',
   'house_rules.urgent_hours': '08:00-20:00',
   'house_rules.questions_first_project': 2,
@@ -70,7 +70,7 @@ describe('PANT-3530 Your rules screen', () => {
       null,
     );
     expect(section('always').textContent).toContain('Nobody yet.');
-    expect(section('never').querySelector('[data-entry="+15550100111"]')).toBeTruthy();
+    expect(section('never').querySelector('[data-entry="+13035550111"]')).toBeTruthy();
     expect(section('urgent').querySelector('[data-entry="outage"]')).toBeTruthy();
     expect(section('urgent').textContent).toContain('08:00-20:00');
     expect(section('sellers').textContent).toContain('It asks a seller for a one-page summary by email.');
@@ -103,14 +103,14 @@ describe('PANT-3530 Your rules screen', () => {
     });
     await waitFor(() => expect(section('always')).toBeTruthy());
     const always = within(section('always'));
-    await user.type(always.getByLabelText(/Phone number/), '+15550100199');
+    await user.type(always.getByLabelText(/Phone number/), '+13035550199');
     await user.click(always.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(section('always').querySelector('[data-approval="ap-0007"]')).toBeTruthy());
     expect(section('always').textContent).toContain('Nothing changed yet.');
     expect(seen.find((request) => request.name === 'settings.set')?.body).toEqual({
       slug: SLUG,
       key: 'house_rules.always_through.add',
-      value: '+15550100199',
+      value: '+13035550199',
     });
   });
 

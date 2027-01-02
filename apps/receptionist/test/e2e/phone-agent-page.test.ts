@@ -19,7 +19,7 @@ import {
   startFakeRetell,
 } from '../support/fake-retell.js';
 
-const OTHER_NUMBER = '+15555550143';
+const OTHER_NUMBER = '+13125550143';
 
 let h: FakeInstall | undefined;
 let retell: FakeRetell | undefined;

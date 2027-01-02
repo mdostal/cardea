@@ -18,7 +18,7 @@ import type { RingStarted } from '../../../src/phone/ring-target.js';
 import { noLineLine } from '../../../src/phone/wiring.js';
 import { fakeClock } from '../../support/scripted-conversation.js';
 
-const PHONES: Record<string, string> = { desk: '+15550100142', studio: '+15550100143', porch: '+15550100144' };
+const PHONES: Record<string, string> = { desk: '+13035550142', studio: '+13035550143', porch: '+13035550144' };
 const settle = async () => {
   for (let i = 0; i < 30; i += 1) await Promise.resolve();
 };
@@ -165,7 +165,7 @@ describe('somebody takes the call', () => {
         }),
     });
     const request = randomUUID();
-    const asked = h.put.leg(new URLSearchParams({ CallUUID: randomUUID(), RequestUUID: request, To: '15550100142' }));
+    const asked = h.put.leg(new URLSearchParams({ CallUUID: randomUUID(), RequestUUID: request, To: '13035550142' }));
     await settle();
     confirm({ rang: true, request, number: PHONES.desk as string });
     expect(await asked).toContain('<GetDigits');
@@ -427,7 +427,7 @@ it('a service that stops ends the ringing, but not a talk', async () => {
 it('a call that is not one of these is not answered for', async () => {
   const h = ringing();
   await settle();
-  const other = new URLSearchParams({ CallUUID: randomUUID(), RequestUUID: randomUUID(), To: '15550100142' });
+  const other = new URLSearchParams({ CallUUID: randomUUID(), RequestUUID: randomUUID(), To: '13035550142' });
   expect(await h.put.leg(other)).toBeUndefined();
 });
 

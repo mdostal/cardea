@@ -823,7 +823,7 @@ screen, on the operator listener only; the guest listener answers 404.
 - **Its data** is `screen.show` once (the meeting's times, the purpose, the last roster and private notes the
   running service saw) and the receptionist's own event stream after that: `meeting.people` for who is on,
   `meeting.state` for whether the assistant sits in, `companion.note` for Cardea's notes. No pipeline of its own.
-- **The band**: "Private: do not share", the time left until the scheduled end (then "Over by N min", or the time
+- **The band**: "Only you should see this", the time left until the scheduled end (then "Over by N min", or the time
   since the start when no end is known) as a `timer` that is never a live region, how many are on with recorders
   apart, and the purpose: the operator's own calendar title, or "No purpose given". Escape, a tap on the band or
   its button blanks every panel until pressed again; Cardea cannot know what is being shared.

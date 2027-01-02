@@ -183,7 +183,7 @@ describe('cardea dev-phone (S1.101)', () => {
     await expect(startDevPhone({ config, publicUrl: TEST_PUBLIC_URL }, { ...io, env: {} })).rejects.toThrow(
       new RegExp(DEV_PHONE_TOKEN_ENV),
     );
-    const strict = configFile('strict.json', { screening: baseInput(), phone: { forwardTo: '+15555550123' } });
+    const strict = configFile('strict.json', { screening: baseInput(), phone: { forwardTo: '+13125550123' } });
     await expect(startDevPhone({ config: strict, publicUrl: TEST_PUBLIC_URL }, io)).rejects.toThrow(/phone/);
 
     expect(parsePublicUrl('https://cardea.example.com/')).toBe(TEST_PUBLIC_URL);

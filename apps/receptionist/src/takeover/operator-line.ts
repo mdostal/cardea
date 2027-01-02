@@ -4,6 +4,7 @@
 // characters, and a line that holds or looks like a credential is refused. The refusals are fixed
 // text and never repeat the line.
 import type { Clock } from '@cardea/conversation';
+import { withoutHidden } from '../text/hidden.js';
 
 export const OPERATOR_LINE_MAX = 500;
 /** At most one operator line per call in this time. */
@@ -19,9 +20,6 @@ export type OperatorLineRefusal = keyof typeof OPERATOR_LINE_REFUSALS;
 
 // C0 and C1 controls, newlines and tabs included, since a line is one line; and the Unicode
 // bidirectional marks, embeddings, overrides and isolates.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point
-const STRIPPED = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
-
 /**
  * Text shaped like a credential: a provider key prefix, a carrier account id, a private key block, a
  * bearer header, or an unbroken run of 32 or more token characters (a stored token has 43). Words
@@ -37,7 +35,7 @@ export type OperatorLineCheck = { ok: true; text: string } | { ok: false; refusa
 
 /** Cleans and checks one line. `secrets` are the values the receptionist holds; a line with one in it is refused. */
 export function checkOperatorLine(raw: string, secrets: readonly string[] = []): OperatorLineCheck {
-  const text = raw.replace(STRIPPED, ' ').replace(/ {2,}/g, ' ').trim();
+  const text = withoutHidden(raw, 'direction', { by: ' ' }).replace(/ {2,}/g, ' ').trim();
   if (text === '') return { ok: false, refusal: 'empty' };
   if (Array.from(text).length > OPERATOR_LINE_MAX) return { ok: false, refusal: 'too_long' };
   const held = secrets.some((secret) => secret.length >= MIN_HELD_SECRET && text.includes(secret));

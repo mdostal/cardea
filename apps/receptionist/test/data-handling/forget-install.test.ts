@@ -16,7 +16,7 @@ import { createSqliteScopeStorage } from '../../src/store/storage.js';
 import { openSystemStore } from '../../src/store/system-store.js';
 import { slug } from '../store/fixtures.js';
 
-const CALLER_PHONE = '+15550100789';
+const CALLER_PHONE = '+13035550189';
 const dirs: string[] = [];
 
 afterEach(() => {

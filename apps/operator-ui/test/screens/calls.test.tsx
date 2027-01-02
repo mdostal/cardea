@@ -123,7 +123,7 @@ describe('UI.62 call list', () => {
 
   it('PANT-3425 leads with who called and what about, as text, and finds a call by either', async () => {
     const { container, location } = shown([
-      { call: callRow(1, ENDED, 5), name: '<b>Dana</b>', about: 'Wants a quote for the roof', number: '+15555550142' },
+      { call: callRow(1, ENDED, 5), name: '<b>Dana</b>', about: 'Wants a quote for the roof', number: '+13125550142' },
       { call: { ...callRow(2, ENDED, 10), number_withheld: true } },
       { call: callRow(3, ENDED, 15), listed: 'D EXAMPLE' },
       callRow(4, ENDED, 20),
@@ -132,7 +132,7 @@ describe('UI.62 call list', () => {
     const who = (at: number) => rows()[at]?.querySelector('.convo-name')?.textContent;
     expect(who(0)).toContain('<b>Dana</b>');
     expect(rows()[0]?.querySelector('b')).toBeNull();
-    expect(rows()[0]?.querySelector('.convo-number')?.textContent).toBe('+1 555 555 0142');
+    expect(rows()[0]?.querySelector('.convo-number')?.textContent).toBe('+1 312 555 0142');
     expect(who(1)).toBe('Number withheld');
     expect(who(2)).toMatch(/^Listed as .*D EXAMPLE$/);
     expect(who(3)).toBe('Unknown caller');

@@ -26,7 +26,7 @@ const WORDS: Record<string, string> = {
 };
 
 const HELD: Held[] = [
-  { call: callRow(1, taken('m-1'), 5), by: 'ada-desk', name: 'Nora Quill', number: '+15555550142' },
+  { call: callRow(1, taken('m-1'), 5), by: 'ada-desk', name: 'Nora Quill', number: '+13125550142' },
   { call: callRow(2, ENDED, 10), by: 'bram-desk' },
   { call: callRow(3, ENDED, 15), by: 'cleo-desk' },
   { call: callRow(4, ENDED, 20), by: 'garden' },
@@ -228,7 +228,7 @@ describe('PANT-3817 people', () => {
       untrusted: {
         'people[0].names[0].name': { text: 'Nora Quill', source: 'party', truncated: false },
         'people[0].names[1].name': { text: '<i>N. Quill</i>', source: 'party', truncated: false },
-        'people[0].caller_number': { text: '+15555550142', source: 'carrier', truncated: false },
+        'people[0].caller_number': { text: '+13125550142', source: 'carrier', truncated: false },
       },
     }),
   };
@@ -238,7 +238,7 @@ describe('PANT-3817 people', () => {
     const { location } = app([ADA, BRAM], '/calls', people);
     await user.click(await screen.findByRole('button', { name: 'People' }));
     const one = within(await screen.findByRole('list', { name: 'People who called' })).getByRole('listitem');
-    for (const words of ['Nora Quill', '<i>N. Quill</i>', '+1 555 555 0142', 'Bram', 'Ada', '3 calls'])
+    for (const words of ['Nora Quill', '<i>N. Quill</i>', '+1 312 555 0142', 'Bram', 'Ada', '3 calls'])
       expect(one.textContent).toContain(words);
     expect(one.querySelector('i')).toBeNull();
     expect(screen.getByText(/^2 calls with the number withheld/)).toBeTruthy();

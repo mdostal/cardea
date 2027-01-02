@@ -156,7 +156,7 @@ describe('M6.71 Mnemosyne multi-layer forget', () => {
     });
     await g.setKeys('person-forget-1', [
       { kind: 'email', value: 'jordan@example.com' },
-      { kind: 'phone', value: '+15550100042' },
+      { kind: 'phone', value: '+13035550142' },
     ]);
     await g.link({
       from: 'person-forget-1',

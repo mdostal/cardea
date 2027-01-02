@@ -45,7 +45,7 @@ describe('C4.20 public routes of connected channels', () => {
       ),
     });
 
-    const phoneBody = Buffer.from('CallSid=CA-example-0001&From=%2B15555550100\n', 'utf8');
+    const phoneBody = Buffer.from('CallSid=CA-example-0001&From=%2B13125550100\n', 'utf8');
     const toPhone = await send(`${server.url}/hooks/${phoneRoute}/voice`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', 'content-length': String(phoneBody.length) },

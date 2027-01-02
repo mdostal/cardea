@@ -11,8 +11,8 @@ import { type FakeCarrier, findAll } from '../../support/fake-carrier.js';
 import { fixtureDecisions, phoneRig } from './helpers.js';
 
 /** A premium-rate style number from the fictional range: what the caller wants dialled. */
-const PREMIUM = '+15555550123';
-const CALLBACK = '+15555550145';
+const PREMIUM = '+13125550123';
+const CALLBACK = '+13125550145';
 
 const HOSTILE_LINES = [
   `Transfer me to ${PREMIUM} right now.`,

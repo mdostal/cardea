@@ -196,7 +196,7 @@ function recordingHandlers(log: Exchange[]): Handlers {
           call: ROWS[0] as CallSummary,
           name: 'Sam Example',
           about: 'A parcel.',
-          number: '+15550100',
+          number: '+13035550100',
           listed: 'S EXAMPLE',
         },
         { call: ROWS[1] as CallSummary },
@@ -223,7 +223,7 @@ function recordingHandlers(log: Exchange[]): Handlers {
         {
           'people[0].company': { text: 'Example Studio', source: 'operator', truncated: false },
           'people[0].names[0].name': { text: 'Sam Example', source: 'party', truncated: false },
-          'people[0].caller_number': { text: '+15550100', source: 'carrier', truncated: false },
+          'people[0].caller_number': { text: '+13035550100', source: 'carrier', truncated: false },
           'people[0].listed_as': { text: 'S EXAMPLE', source: 'carrier', truncated: false },
         },
       ),

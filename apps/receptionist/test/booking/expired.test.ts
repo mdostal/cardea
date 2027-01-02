@@ -37,7 +37,7 @@ describe('PANT-3416 an unanswered request whose time passed', () => {
       adapter,
       store,
       settings: { ...bookingOf({}), event_type: '101' },
-      contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
+      contact: { contactId: '+13035550123', assurance: 'carrier_attested' },
       now: () => clock,
       confirmedEmail: 'alex@example.com',
     });

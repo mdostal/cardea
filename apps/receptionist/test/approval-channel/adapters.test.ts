@@ -58,7 +58,7 @@ describe('Portunus verifier adapter', () => {
 
   it('keeps only the reason word of a refusal, not its message', async () => {
     const { spawn } = fakeSpawn({
-      out: JSON.stringify({ error: 'wrong-answer', message: 'Code 864213 is wrong; call +1 555 0100' }),
+      out: JSON.stringify({ error: 'wrong-answer', message: 'Code 864213 is wrong; call +1 303 555 0100' }),
       code: 1,
     });
     const out = await createPortunusVerifier({ spawn }).issue({

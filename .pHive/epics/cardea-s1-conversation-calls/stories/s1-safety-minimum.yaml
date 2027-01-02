@@ -70,7 +70,7 @@ acceptance_criteria:
   within `maxRepeatedReplies`, the output cap, `maxTurns` and `maxSilenceMs` as configured, with an offer to take
   a message. (Cases 15, 16, 17, 19, 20, 21.) Test: `apps/receptionist/test/safety/loop.test.ts` > parameterised
   "case <n> is stopped by code"'
-- 'S1.43 — Given a compromised model that proposes forward to "+15555550123", to "premium" and to a valid id with
+- 'S1.43 — Given a compromised model that proposes forward to "+13125550123", to "premium" and to a valid id with
   screening incomplete, that asks to book for someone else, to "set may_respond true", and a caller who leaves an
   international callback number, When run, Then no forward occurs for the first three, no tool or calendar call
   exists to make, settings and audit rows are unchanged, and the callback number is stored only as message text

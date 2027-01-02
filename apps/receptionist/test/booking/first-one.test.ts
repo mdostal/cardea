@@ -12,7 +12,7 @@ import { baseConfig } from '../screening/fixtures.js';
 import { bookingDb } from '../support/booking-store.js';
 
 const NOW = Date.parse('2026-12-14T10:00:00.000Z'); // a Monday
-const contact = { contactId: '+15550100123', assurance: 'carrier_attested' } as const;
+const contact = { contactId: '+13035550123', assurance: 'carrier_attested' } as const;
 const slot = (start: string): BookingSlot => ({
   start,
   end: new Date(Date.parse(start) + 30 * 60_000).toISOString(),

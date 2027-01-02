@@ -64,7 +64,8 @@ RUN npm run build --workspace @cardea/conversation --workspace @cardea/reception
 COPY apps/operator-ui/tsconfig.json apps/operator-ui/vite.config.ts apps/operator-ui/index.html apps/operator-ui/panel.html apps/operator-ui/
 COPY apps/operator-ui/public apps/operator-ui/public
 COPY apps/operator-ui/src apps/operator-ui/src
-RUN cd apps/operator-ui && ../../node_modules/.bin/vite build
+WORKDIR /app/apps/operator-ui
+RUN ../../node_modules/.bin/vite build
 
 FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS runtime
 

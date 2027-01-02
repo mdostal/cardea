@@ -80,7 +80,7 @@ describe('outcome code boundary', () => {
     ["import type { LiveChannelAdapter } from '../contracts/index.js';\n"],
     ["import type { ResolvedTarget } from '../contracts/index.js';\n"],
     ['export const go = (ch: { forward(id: string): void }) => ch.forward("desk");\n'],
-    ['export const go = (n: { dial(to: string): void }) => n.dial("+15550100");\n'],
+    ['export const go = (n: { dial(to: string): void }) => n.dial("+13035550100");\n'],
   ])('rejects planted dialling code: %s', (contents) => {
     expect(dialFindings(planted(contents))).toHaveLength(1);
   });

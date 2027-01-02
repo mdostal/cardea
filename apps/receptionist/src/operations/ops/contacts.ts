@@ -15,7 +15,7 @@ export const emailField = z.string().trim().toLowerCase().email().max(254);
 export const phoneField = z
   .string()
   .trim()
-  .regex(/^\+?[0-9 ().-]{3,32}$/, 'must be a phone number, such as +15555550123');
+  .regex(/^\+?[0-9 ().-]{3,32}$/, 'must be a phone number, such as +13125550123');
 const domainField = z
   .string()
   .trim()

@@ -159,7 +159,7 @@ export const fixedWords = ({ day, start }: Pick<Fixed, 'day' | 'start'>, zone: s
     ? dayWords(day)
     : `${DATE(zone).format(start)}, ${TIME(zone)
         .format(start)
-        .replace(/[\u202f\u00a0]/g, ' ')}`;
+        .replace(/\p{Zs}/gu, ' ')}`;
 
 /** The instants a mention with one day and a time means; undefined for any other. */
 export function instants(mention: Mention, day: Day, zone: string): { start: number; end: number } | undefined {
@@ -701,7 +701,7 @@ const hours = ({ start, end }: Slot, zone: string): string =>
     .map((at) =>
       TIME(zone)
         .format(at)
-        .replace(/[\u202f\u00a0]/g, ' '),
+        .replace(/\p{Zs}/gu, ' '),
     )
     .join(' to ');
 const quoted = ({ said }: Mention): string => `"${said.replace(/\s+/g, ' ').slice(0, 60)}"`;

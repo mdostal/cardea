@@ -30,17 +30,17 @@ describe('M5.93 salted contact id resolution', () => {
         updated_at: now,
       });
       await storage.replaceKeys('person-1', [
-        { nodeId: 'person-1', kind: 'phone', value: '+1 (555) 010-0199', normalised: '+15550100199' },
+        { nodeId: 'person-1', kind: 'phone', value: '+1 (303) 555-0199', normalised: '+13035550199' },
       ]);
 
       // Different spelling of the same number under the same receptionist's salt resolves to the same contact id.
-      const cidSame = contactIdFor(saltA, 'phone', '1-555-010-0199');
+      const cidSame = contactIdFor(saltA, 'phone', '1-303-555-0199');
       expect(cidSame).toMatch(/^ct_[0-9a-f]{24}$/);
       const found = await storage.findNodesByContactId(cidSame);
       expect(found.map((n) => n.id)).toEqual(['person-1']);
 
       // Same number under another receptionist's salt gives a different id and finds nothing.
-      const cidOther = contactIdFor(saltB, 'phone', '+15550100199');
+      const cidOther = contactIdFor(saltB, 'phone', '+13035550199');
       expect(cidOther).not.toBe(cidSame);
       expect(await storage.findNodesByContactId(cidOther)).toEqual([]);
     } finally {

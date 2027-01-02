@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net';
 export const FAKE_PLIVO_AUTH_ID = 'MAFAKE00000000000000';
 export const FAKE_PLIVO_AUTH_TOKEN = 'fake_plivo_token_000000000000000';
 /** A number already in the fake account. */
-export const FAKE_PLIVO_NUMBER = '+15555550142';
+export const FAKE_PLIVO_NUMBER = '+13125550142';
 
 export interface RecordedRequest {
   readonly method: string;

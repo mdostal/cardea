@@ -30,7 +30,7 @@ describe('UI.37 forward', () => {
 
   it('a target id that looks like a number is never shown', () => {
     const { services, container } = renderPanel();
-    push(services, withTarget(FIT_FORWARD, '15550100123'));
+    push(services, withTarget(FIT_FORWARD, '13035550123'));
     expect(lineTexts()).toContain('putting through to the forward target');
     expect(lineTexts()).toContain('the forward target answered');
     expect(container.textContent).not.toMatch(NUMBERISH);

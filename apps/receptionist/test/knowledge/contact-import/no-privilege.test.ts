@@ -15,8 +15,8 @@ import { baseConfig } from '../../screening/fixtures.js';
 import { recordingModel } from '../../support/compromised-model.js';
 import { knowledgeHome } from '../ops-support.js';
 
-const IMPORTED_PHONE = '+15555550177';
-const UNKNOWN_PHONE = '+15555550188';
+const IMPORTED_PHONE = '+13125550177';
+const UNKNOWN_PHONE = '+13125550188';
 
 const DECISIONS: TurnDecision[] = [
   { say: 'Who is calling and how can I help?', action: null },

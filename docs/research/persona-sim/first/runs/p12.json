@@ -457,7 +457,7 @@
    "step": "existing_numbers",
    "try": 2,
    "problems": [
-    "phone.existing: one entry is not a phone number in international form, like +15555550100."
+    "phone.existing: one entry is not a phone number in international form, like +13125550100."
    ]
   }
  ],

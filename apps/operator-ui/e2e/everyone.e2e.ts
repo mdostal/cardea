@@ -32,8 +32,8 @@ const step = (text: string) => process.stdout.write(`  - ${text}\n`);
 
 const SCREENER = 'screener-desk' as Slug;
 const SALES = 'sales-desk' as Slug;
-const NORA = '+15555550142';
-const TOMAS = '+15555550118';
+const NORA = '+13125550142';
+const TOMAS = '+13125550118';
 
 let browser: Browser;
 let phone: LivePhone;
@@ -60,7 +60,7 @@ async function company() {
     await writeJob(home, role, job);
   }
   const sales = { account: SALES, carrier: 'numbers.plivo', channel: 'channel.phone-plivo', id: 'n2' };
-  await addLine(home, { ...sales, number: '+15555550160' });
+  await addLine(home, { ...sales, number: '+13125550160' });
   const lines = await withRegistry(home, async (store) => {
     await store.run("update phone_lines set label = 'Sales line' where provider_id = 'n2'");
     await store.run("update phone_lines set label = 'Main line' where provider_id <> 'n2'");
@@ -141,7 +141,7 @@ async function company() {
     startedAt: on(3, 12).toISOString(),
     endedAt: on(3, 12).toISOString(),
     channelId: 'channel.phone-plivo',
-    ends: { from: '+15555550177', line: lineOf('Main line') },
+    ends: { from: '+13125550177', line: lineOf('Main line') },
   });
   await stores.closeAll();
   await registry.close();

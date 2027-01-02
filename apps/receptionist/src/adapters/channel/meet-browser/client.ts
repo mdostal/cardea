@@ -58,7 +58,7 @@ function settingsHeader(displayName: string): string {
     transcription_controller_args: { no_speech_event_delay: 3600 },
   };
   return JSON.stringify(settings).replace(
-    /[\u007f-￿]/g,
+    /[^ -~]/g,
     (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
   );
 }

@@ -10,7 +10,7 @@ function makeCsv50(): string {
   const lines = ['\uFEFFName,Email,Phone,Organization'];
   for (let i = 1; i <= 50; i++) {
     const num = String(i).padStart(2, '0');
-    lines.push(`"Example, Person ${num}",Person.${num}@Example.COM,+1-555-555-01${num},"Studio, North ${num}"`);
+    lines.push(`"Example, Person ${num}",Person.${num}@Example.COM,+1-312-555-01${num},"Studio, North ${num}"`);
   }
   return lines.join('\r\n');
 }
@@ -26,7 +26,7 @@ function makeVcard20(): string {
         `FN:Card Person`,
         `  ${num}`,
         `EMAIL;TYPE=WORK:Card.${num}@Example.ORG`,
-        `TEL;TYPE=CELL:+155555502${num}`,
+        `TEL;TYPE=CELL:+172055501${num}`,
         `ORG:Example Org ${num};Unit`,
         'NOTE:ignored property',
         'END:VCARD',
@@ -74,7 +74,7 @@ describe('M5.32 csv and vcard import', () => {
     })) as { contact: { name: string; email: string; phone: string; relations: { rel: string; value: string }[] } };
     const csvByPhone = (await h.invoke('contacts.show', {
       slug: 'studio',
-      phone: '+15555550101',
+      phone: '+13125550101',
     })) as { contact: { name: string; email: string; phone: string; relations: { rel: string; value: string }[] } };
     expect(csvByEmail.contact).toEqual(csvByPhone.contact);
     expect(csvByEmail.contact.name).toBe('Example, Person 01');
@@ -89,7 +89,7 @@ describe('M5.32 csv and vcard import', () => {
     })) as { contact: { name: string; email: string; phone: string; relations: { rel: string; value: string }[] } };
     const vcardByPhone = (await h.invoke('contacts.show', {
       slug: 'studio',
-      phone: '+15555550220',
+      phone: '+17205550120',
     })) as { contact: { name: string; email: string; phone: string; relations: { rel: string; value: string }[] } };
     expect(vcardByEmail.contact).toEqual(vcardByPhone.contact);
     expect(vcardByEmail.contact.name).toBe('Card Person 20');

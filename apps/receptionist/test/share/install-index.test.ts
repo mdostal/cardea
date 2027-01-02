@@ -48,7 +48,7 @@ async function seedHome(): Promise<Fixture> {
     persona: { offers: [{ kind: 'service', text: 'Free gutter checks for Brackenridge members' }] },
     response_rules: {
       never_say: ['the Ostrander settlement'],
-      screening: { forward_targets: [{ label: 'Site office', e164: '+15550199834' }] },
+      screening: { forward_targets: [{ label: 'Site office', e164: '+17205550134' }] },
     },
   };
   await store.run(
@@ -59,7 +59,7 @@ async function seedHome(): Promise<Fixture> {
   // Two contacts with names, numbers and emails, each with a transcript.
   await seed(f, 'front-desk', [
     callWithMessage(1, {
-      message: message(1, { callerName: 'Tobiah Fenwright', callbackNumber: '+15550142277' }),
+      message: message(1, { callerName: 'Tobiah Fenwright', callbackNumber: '+17205550177' }),
       facts: facts({
         turns: [
           { idx: 0, role: 'assistant', text: 'Hello, how can I help?' },
@@ -68,7 +68,7 @@ async function seedHome(): Promise<Fixture> {
       }),
     }),
     callWithMessage(2, {
-      message: message(2, { callerName: 'Zoë Lindqvist', callbackNumber: '+15550163388' }),
+      message: message(2, { callerName: 'Zoë Lindqvist', callbackNumber: '+17205550188' }),
       facts: facts({
         turns: [
           { idx: 0, role: 'assistant', text: 'Hello, how can I help?' },
@@ -168,8 +168,8 @@ describe('a seeded home (S23.13)', () => {
     ['a contact name with its accent dropped', 'Thank zoe for waiting.', 'word'],
     ['an email local part', 'Greet tobiah warmly.', 'word'],
     ['an email domain label', 'Write lindqvistpost on the note.', 'word'],
-    ['a contact number, spelled out', 'Read back zero one four two slowly.', 'number'],
-    ['the forward number, spaced', 'Offer 9 9 8 3 for urgent calls.', 'number'],
+    ['a contact number, spelled out', 'Read back zero one seven seven slowly.', 'number'],
+    ['the forward number, spaced', 'Offer 0 1 3 4 for urgent calls.', 'number'],
     ['a meeting title', 'Confirm the draycott kickoff time.', 'word'],
     ['a booking title', 'Confirm the hollowmere survey time.', 'word'],
     ['a memory entry', 'Point callers to the larkspur door.', 'word'],

@@ -1,6 +1,6 @@
 // The demo's example business (PANT-3734): what the screens read for Example Studio, typed by each operation's own
 // output, so a changed operation fails the typecheck here. Everything is invented: example.com addresses and
-// +1 555 01xx numbers, no real person or company. Outside text goes in `untrusted`, as the service sends it.
+// +1 303 555 01xx numbers, no real person or company. Outside text goes in `untrusted`, as the service sends it.
 import type {
   BookingRow,
   CallRecord,
@@ -100,7 +100,7 @@ const TRANSCRIPTS: Record<string, { role: 'party' | 'assistant'; text: string }[
     { role: 'assistant', text: 'Hello, Example Studio, how can I help?' },
     { role: 'party', text: 'Hi, this is Sam. I would like a quote for a new website and a logo.' },
     { role: 'assistant', text: 'I can take your details so someone gets back to you. When is a good time?' },
-    { role: 'party', text: 'Any weekday after 3 pm, on +1 555 0100.' },
+    { role: 'party', text: 'Any weekday after 3 pm, on +1 303 555 0100.' },
     { role: 'assistant', text: 'Thank you, Sam. I will pass that on.' },
   ],
   'demo-call-2': [
@@ -239,9 +239,9 @@ function bookings(context: ExampleContext): { rows: BookingRow[]; untrusted: Unt
 }
 
 const PEOPLE = [
-  { name: 'Sam Example', phone: '+1 555 0100', email: 'sam@example.com', minutes: 42, conversations: 2 },
-  { name: 'Morgan Sample', phone: '+1 555 0123', email: 'morgan@example.com', minutes: 190, conversations: 3 },
-  { name: 'Alex Placeholder', phone: '+1 555 0199', email: null, minutes: 2900, conversations: 1 },
+  { name: 'Sam Example', phone: '+1 303 555 0100', email: 'sam@example.com', minutes: 42, conversations: 2 },
+  { name: 'Morgan Sample', phone: '+1 303 555 0123', email: 'morgan@example.com', minutes: 190, conversations: 3 },
+  { name: 'Alex Placeholder', phone: '+1 303 555 0199', email: null, minutes: 2900, conversations: 1 },
 ] as const;
 
 const FACTS: { group: KnowledgeFact['group']; title: string; body: string }[] = [
@@ -557,7 +557,7 @@ export const EXAMPLES: Examples = {
       numbers: [
         {
           id: 'ln_example',
-          number: '+15550142',
+          number: '+13035550142',
           account: EXAMPLE_SLUG,
           receptionist: EXAMPLE_SLUG,
           assistant: 'robin',

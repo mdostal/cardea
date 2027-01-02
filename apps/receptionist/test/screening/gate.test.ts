@@ -42,8 +42,8 @@ describe('action gate', () => {
       action: { type: 'take_message', message: {} },
       reason: 'no such target',
     });
-    expect(gate(forward('+15555550123'), state(screened)).type).toBe('take_message');
-    expect(gate(forward('15555550123'), state(screened)).type).toBe('take_message');
+    expect(gate(forward('+13125550123'), state(screened)).type).toBe('take_message');
+    expect(gate(forward('13125550123'), state(screened)).type).toBe('take_message');
 
     const message: DecisionAction = { type: 'take_message', message: { callerName: 'Alex Example' } };
     const end: DecisionAction = { type: 'end', reason: 'caller_request' };

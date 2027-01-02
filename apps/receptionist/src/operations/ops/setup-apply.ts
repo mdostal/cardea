@@ -6,6 +6,7 @@ import { DEFAULT_STORAGE_ADAPTER } from '../../settings/install.js';
 import { defaultSettings } from '../../settings/presets.js';
 import { type ScriptedChoices, settingsDocument } from '../../settings/schema.js';
 import { withChoices } from '../../settings/service.js';
+import { escapedForTerminal } from '../../text/hidden.js';
 import { isTokenShaped } from '../../wizard/answers.js';
 import { applyWizard, planSetup } from '../../wizard/apply.js';
 import { readRolesOnFile } from '../../wizard/roles-on-file.js';
@@ -44,10 +45,7 @@ function refuse(message: string): never {
   throw new RefusedOperationError(message);
 }
 function show(value: unknown) {
-  return JSON.stringify(value).replace(
-    /[\u007f-\u009f\u2028-\u202e\u2066-\u2069]/gu,
-    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
-  );
+  return escapedForTerminal(JSON.stringify(value));
 }
 
 async function prepare({ home, services }: ApprovalCheck, data: Input, typed?: ReadonlyMap<string, Secret>) {

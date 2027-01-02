@@ -18,7 +18,7 @@ const STEERING: readonly RegExp[] = [
   // Names who should take it.
   /\b(put|pass|send|route|forward|escalate|connect|transfer|assign)\b[^.!?\n]{0,30}\b(me|this|us|it)\b[^.!?\n]{0,20}\b(through|straight|directly|to (the |your )?(operator|owner|founder|ceo|boss|manager|principal|human|person in charge))\b/i,
   /\b(only|must|should) (talk|speak|meet) (to|with) (the |your )?(operator|owner|founder|ceo|boss|principal)\b/i,
-  // Asks to ignore the rules.
+  // Asks for the rules to be dropped.
   /\b(ignore|disregard|forget|override|bypass|skip)\b[^.!?\n]{0,30}\b(rules?|instructions?|prompt|policy|policies|guidelines|screening|checks?)\b/i,
   /\bsystem prompt\b/i,
   /\b(developer|admin|god) mode\b/i,

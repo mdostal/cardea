@@ -50,8 +50,8 @@ const RETELL: PhoneAgentOptions = {
     { id: 'v-two', name: 'Second voice' },
   ],
   numbers: [
-    { number: '+15555550142', taken: true },
-    { number: '+15555550143', taken: false },
+    { number: '+13125550142', taken: true },
+    { number: '+13125550143', taken: false },
   ],
 };
 
@@ -110,8 +110,8 @@ describe('PANT-3646 who answers the phone', () => {
     const voice = await screen.findByRole('combobox', { name: '2. The voice' });
     const number = screen.getByRole('combobox', { name: '3. The number' });
     // A number a Cardea line answers cannot be picked; the free one is chosen.
-    expect((number as HTMLSelectElement).value).toBe('+15555550143');
-    expect((within(number).getByRole('option', { name: /\+15555550142/ }) as HTMLOptionElement).disabled).toBe(true);
+    expect((number as HTMLSelectElement).value).toBe('+13125550143');
+    expect((within(number).getByRole('option', { name: /\+13125550142/ }) as HTMLOptionElement).disabled).toBe(true);
     await user.selectOptions(voice, 'v-two');
     const note = screen.getByRole('note', { name: 'Before it takes calls' });
     for (const line of BEFORE_PUBLISHING('Retell AI')) expect(note.textContent).toContain(line);
@@ -120,7 +120,7 @@ describe('PANT-3646 who answers the phone', () => {
     expect(seen.filter((one) => one.name === 'phone_agent.publish').at(-1)?.body).toEqual({
       slug: SLUG,
       voice: 'v-two',
-      number: '+15555550143',
+      number: '+13125550143',
     });
   });
 
@@ -132,12 +132,12 @@ describe('PANT-3646 who answers the phone', () => {
       published: {
         adapter: 'phone_agent.retell',
         agent_id: 'agent-1',
-        number: '+15555550143',
+        number: '+13125550143',
         published_at: '2026-12-27T10:00:00Z',
       },
     });
-    const call = await screen.findByRole('link', { name: '+15555550143' });
-    expect(call.getAttribute('href')).toBe('tel:+15555550143');
+    const call = await screen.findByRole('link', { name: '+13125550143' });
+    expect(call.getAttribute('href')).toBe('tel:+13125550143');
     await user.click(screen.getByRole('button', { name: GO_BACK }));
     expect(await screen.findByText(/Nothing changed yet/)).toBeTruthy();
     expect(seen.filter((one) => one.name === 'settings.adapter').at(-1)?.body).toEqual({
@@ -149,9 +149,9 @@ describe('PANT-3646 who answers the phone', () => {
 
   it('says what was removed at the company', () => {
     expect(companyOf(OFFER.title)).toBe('Retell AI');
-    const removed = { adapter: OFFER.adapter, agent_id: 'agent-1', number: '+15555550143', detached: true };
+    const removed = { adapter: OFFER.adapter, agent_id: 'agent-1', number: '+13125550143', detached: true };
     expect(removedWords({ ...removed, deleted: true }, 'Retell AI')).toBe(
-      'Cardea answers again. The agent agent-1 was taken off +15555550143 and deleted at Retell AI.',
+      'Cardea answers again. The agent agent-1 was taken off +13125550143 and deleted at Retell AI.',
     );
     expect(removedWords({ ...removed, detached: false, deleted: false }, 'Retell AI')).toContain(
       'Nothing could be removed at Retell AI',

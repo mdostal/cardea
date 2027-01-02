@@ -20,8 +20,8 @@ import type { Slug } from '../../src/store/slug.js';
 import { callWithMessage, type Fixture, facts, homeWith } from '../calls-store/fixtures.js';
 import { onCleanup } from '../store/fixtures.js';
 
-export const PHONE = '+15555550123';
-export const OTHER_PHONE = '+15555550177';
+export const PHONE = '+13125550123';
+export const OTHER_PHONE = '+13125550177';
 export const NAME = 'Jordan Placeholder';
 export const RARE_WORD = 'zirconquartz';
 export const BY = { actor: 'operator', via: 'cli' } as const;

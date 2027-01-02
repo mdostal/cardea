@@ -36,7 +36,7 @@ export const PlivoAgentSettingsSchema = z.strictObject({
   /** Where the API is. Only changed for a stand-in server on this machine. */
   base_url: z.string().refine(usableBaseUrl, 'must be an https address').default(PLIVO_DEFAULT_BASE_URL),
   /** A number already in the account, in E.164. Cardea never buys one. */
-  number: z.string().regex(E164, 'must be a number in E.164, like +15551234567').optional(),
+  number: z.string().regex(E164, 'must be a number in E.164, like +17205550167').optional(),
   max_call_minutes: z.number().int().min(1).max(60).default(10),
   retention_days: z.number().int().min(1).max(365).default(30),
 });

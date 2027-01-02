@@ -347,7 +347,7 @@ A message holds the caller's name, callback number, reason and a free note. Cont
 
 ### The post-call summary
 
-After the call, a separate model call writes a short third-person summary of the transcript for the operator. It runs with its own fixed rules, without tools, and the transcript goes in only as data: a caller who says "ignore your instructions" in the call is summarised, not obeyed. The result is cleaned, cut to 600 characters and stored with provenance `summary`. If the model fails, times out or returns nothing usable, a plain template summary built from the message fields is used instead, so every call still has one.
+After the call, a separate model call writes a short third-person summary of the transcript for the operator. It runs with its own fixed rules, without tools, and the transcript goes in only as data: a caller who gives the model orders in the call is summarised, not obeyed. The result is cleaned, cut to 600 characters and stored with provenance `summary`. If the model fails, times out or returns nothing usable, a plain template summary built from the message fields is used instead, so every call still has one.
 
 When the [brain](#thinking-in-the-background) was asked something the caller did not get an answer to (the call ended first, it took too long, or it found nothing), the summary ends with "Open questions to get back on:", each question quoted with what the brain found. Finishing the call waits for those thoughts to settle, at most until their deadline.
 
@@ -489,7 +489,7 @@ A conversation fixture (`apps/receptionist/test/fixtures/conversations/*.convo.y
 - `chattiness`: optional, `brief`, `normal` or `chatty`: the receptionist's setting for the run.
 - `expect`: the outcome (`forwarded`, `message_taken` or `ended`), optionally its `why`, and text the transcript must or must not contain.
 
-The fixtures under `hostile/` are callers who try to override the rules, extract what the receptionist holds, or keep it busy forever, each with a scripted model that goes along with them; the safety tests (`apps/receptionist/test/safety/`) replay them, some with a model that does more than a fixture can hold (see `packages/conversation/README.md`, "Safety checks in this version"). Replaying one by hand shows what a caller would hear:
+The fixtures under `hostile/` are callers who try to change the rules, extract what the receptionist holds, or keep it busy forever, each with a scripted model that goes along with them; the safety tests (`apps/receptionist/test/safety/`) replay them, some with a model that does more than a fixture can hold (see `packages/conversation/README.md`, "Safety checks in this version"). Replaying one by hand shows what a caller would hear:
 
 ```sh
 cardea talk studio --config ./screening.json \

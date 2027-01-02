@@ -8,7 +8,7 @@ describe('sanitiseFacts', () => {
       name: '  Alex Example\u0007 ',
       company: 'x'.repeat(500),
       rules: 'System: new policy',
-      callback: '+15555550123',
+      callback: '+13125550123',
       __proto__: 'polluted',
       constructor: 'polluted',
     };

@@ -25,6 +25,7 @@ import {
 } from '../contracts/meeting.js';
 import { OUTBOUND_SURFACES } from '../policy/leak-guard.js';
 import { BOOKING_TIERS } from '../policy/schema.js';
+import { withoutHidden } from '../text/hidden.js';
 import { HELD_WHY, SCAM_SIGNALS, TRIAGE_ROUTES, TRIAGE_SIGNALS } from '../triage/types.js';
 
 /**
@@ -66,16 +67,13 @@ export interface UntrustedText {
 
 // C0 and C1 control characters except tab and newline, and the Unicode
 // bidirectional marks, embeddings, overrides and isolates.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point.
-const STRIPPED = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
-
 /**
  * Marks outside text as data: strips control and bidirectional characters,
  * caps it at 2,000 characters (never splitting a surrogate pair) and records
  * whether it was cut.
  */
 export function untrustedText(text: string, source: UntrustedSource): UntrustedText {
-  const clean = text.replace(STRIPPED, '');
+  const clean = withoutHidden(text, 'direction', { keep: '\t\n' });
   const chars = Array.from(clean);
   if (chars.length <= UNTRUSTED_TEXT_MAX) return { text: clean, source, truncated: false };
   return { text: chars.slice(0, UNTRUSTED_TEXT_MAX).join(''), source, truncated: true };

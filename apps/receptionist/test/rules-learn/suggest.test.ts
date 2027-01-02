@@ -12,13 +12,13 @@ const pairs = (sentence: string) => rulesIn(sentence).map((found) => [found.key,
 
 describe('rules found in a sentence', () => {
   it('finds who always and never gets through', () => {
-    expect(pairs('Always put +1 555 010 0199 straight through.')).toEqual([
-      ['house_rules.always_through.add', '+15550100199'],
+    expect(pairs('Always put +1 303 555 0199 straight through.')).toEqual([
+      ['house_rules.always_through.add', '+13035550199'],
     ]);
     expect(pairs('Never let ops@example.com through to me.')).toEqual([
       ['house_rules.never_through.add', 'ops@example.com'],
     ]);
-    expect(pairs('Block +15550100111 please')).toEqual([['house_rules.never_through.add', '+15550100111']]);
+    expect(pairs('Block +13035550111 please')).toEqual([['house_rules.never_through.add', '+13035550111']]);
     expect(pairs('Always be polite to callers')).toEqual([]);
   });
 
@@ -71,7 +71,7 @@ describe('learning from a text', () => {
     expect(sentencesOf(`Hi. ${'x'.repeat(401)}`)).toEqual([]);
     const many = Array.from(
       { length: LEARNED_MAX + 5 },
-      (_, i) => `Always put +1555010${String(i).padStart(4, '0')} through.`,
+      (_, i) => `Always put +130355501${String(i).padStart(2, '0')} through.`,
     );
     expect(learnRules([{ source: 'file', text: many.join('\n') }])).toHaveLength(LEARNED_MAX);
   });
@@ -97,7 +97,7 @@ function fakeRecords(): CallRecordsAccess {
     getCall: async (id: string) => ({
       call: { id },
       turns: [
-        { idx: 0, role: 'party', text: 'Always put +15550100123 straight through.' },
+        { idx: 0, role: 'party', text: 'Always put +13035550123 straight through.' },
         { idx: 1, role: 'operator', text: id === 'c-2' ? 'A server outage is urgent.' : 'Thanks.' },
       ],
     }),
@@ -129,7 +129,7 @@ describe('rules.learn', () => {
   });
 
   it('reads a file without touching calls', async () => {
-    const result = await learn({ text: 'Never let +15550100111 through.' });
+    const result = await learn({ text: 'Never let +13035550111 through.' });
     expect(result).toMatchObject({ calls_read: 0, suggestions: [{ key: 'house_rules.never_through.add' }] });
   });
 

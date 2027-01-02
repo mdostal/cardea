@@ -43,12 +43,13 @@ describe('M5.63 internal-call-centre account answers', () => {
 
     // Store two allowed keys and one disallowed key for the caller.
     expect(
-      (await h.run(['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'plan', 'Pro Annual'], person)).err,
+      (await h.run(['memory', 'account', 'set', 'studio', '--phone', '+13035550101', 'plan', 'Pro Annual'], person))
+        .err,
     ).toBe('');
     expect(
       (
         await h.run(
-          ['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'renewal_date', '2027-03-15'],
+          ['memory', 'account', 'set', 'studio', '--phone', '+13035550101', 'renewal_date', '2027-03-15'],
           person,
         )
       ).err,
@@ -56,7 +57,7 @@ describe('M5.63 internal-call-centre account answers', () => {
     expect(
       (
         await h.run(
-          ['memory', 'account', 'set', 'studio', '--phone', '+15550101', 'secret_note', 'do-not-share'],
+          ['memory', 'account', 'set', 'studio', '--phone', '+13035550101', 'secret_note', 'do-not-share'],
           person,
         )
       ).err,
@@ -77,7 +78,7 @@ describe('M5.63 internal-call-centre account answers', () => {
     });
     onCleanup(() => runtime.close());
 
-    const contact = phoneTestContact(runtime.salt, '+15550101', 'carrier_attested');
+    const contact = phoneTestContact(runtime.salt, '+13035550101', 'carrier_attested');
     await runPhoneTurn(runtime.host, contact, 'What is my current plan?');
 
     const given = llm.requests[0]?.input.context ?? [];

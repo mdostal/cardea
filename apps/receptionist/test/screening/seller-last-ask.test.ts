@@ -49,7 +49,7 @@ describe('PANT-3537 the last ask', () => {
   });
 
   it.each([
-    ['they gave a number', true, 'Call me on 555 010 0142.'],
+    ['they gave a number', true, 'Call me on 303 555 0142.'],
     ['it is a mail thread', false, 'One more thing.'],
   ])('closes at once when %s', async (_why, live, party) => {
     const seller = sellerTurn(model, config, newSellerTurnState(1), { live });

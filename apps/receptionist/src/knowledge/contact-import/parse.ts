@@ -3,6 +3,7 @@
 // Strips control characters and bidirectional overrides, caps text fields at 200 characters,
 // and normalises/validates email and phone values.
 import { normaliseKey } from '@cardea/conversation/public';
+import { withoutByteOrderMark, withoutHidden } from '../../text/hidden.js';
 import { KnowledgeRefusal } from '../service.js';
 
 export const CONTACT_IMPORT_MAX_BYTES = 10 * 1024 * 1024;
@@ -36,12 +37,9 @@ export interface ParseResult {
 }
 
 // Control characters (C0, DEL, C1) and Unicode bidirectional formatting characters.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: strip C0/DEL/C1 control characters from imported contact text
-const UNSAFE_CHARS = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/g;
-
 /** Strips control chars and bidi overrides, trims, and caps to `max` characters. */
 export function sanitiseText(raw: string, max = CONTACT_TEXT_MAX_CHARS): string {
-  const cleaned = raw.replace(UNSAFE_CHARS, '').replace(/\s+/g, ' ').trim();
+  const cleaned = withoutHidden(raw, 'direction').replace(/\s+/g, ' ').trim();
   return cleaned.length > max ? cleaned.slice(0, max).trim() : cleaned;
 }
 
@@ -49,7 +47,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_PATTERN = /^\+?[0-9]{3,15}$/;
 
 export function normaliseValidEmail(raw: string): string | null {
-  const stripped = raw.replace(UNSAFE_CHARS, '').trim();
+  const stripped = withoutHidden(raw, 'direction').trim();
   if (stripped.length === 0) return null;
   const normalised = normaliseKey('email', stripped);
   if (normalised.length === 0 || normalised.length > 254) return null;
@@ -57,7 +55,7 @@ export function normaliseValidEmail(raw: string): string | null {
 }
 
 export function normaliseValidPhone(raw: string): string | null {
-  const stripped = raw.replace(UNSAFE_CHARS, '').trim().replace(/^tel:/i, '');
+  const stripped = withoutHidden(raw, 'direction').trim().replace(/^tel:/i, '');
   if (stripped.length === 0) return null;
   // Must contain only phone-like characters before normalisation so arbitrary words with digits are rejected.
   if (!/^\+?[0-9 ().-]{3,32}$/.test(stripped)) return null;
@@ -71,11 +69,7 @@ export function detectFormat(fileName: string, text: string, explicit?: ContactI
   const lower = fileName.toLowerCase();
   if (lower.endsWith('.vcf') || lower.endsWith('.vcard')) return 'vcard';
   if (lower.endsWith('.csv')) return 'csv';
-  const head = text
-    .replace(/^\uFEFF/, '')
-    .trimStart()
-    .slice(0, 64)
-    .toUpperCase();
+  const head = withoutByteOrderMark(text).trimStart().slice(0, 64).toUpperCase();
   if (head.startsWith('BEGIN:VCARD')) return 'vcard';
   return 'csv';
 }
@@ -119,7 +113,7 @@ export interface RawCsvRecord {
 }
 
 export function parseCsvRecords(fileName: string, input: string): RawCsvRecord[] {
-  const text = input.startsWith('\uFEFF') ? input.slice(1) : input;
+  const text = withoutByteOrderMark(input);
   const records: RawCsvRecord[] = [];
   let fields: string[] = [];
   let field = '';
@@ -267,7 +261,7 @@ function unescapeVcard(value: string): string {
 }
 
 function parseVcard(fileName: string, input: string): ParsedContactRow[] {
-  const text = input.startsWith('\uFEFF') ? input.slice(1) : input;
+  const text = withoutByteOrderMark(input);
   // Unfold RFC 2425 / 6350 folded lines: CRLF or LF followed by a single space or tab.
   const unfolded = text.replace(/\r?\n[ \t]/g, '');
   const lines = unfolded.split(/\r?\n/);

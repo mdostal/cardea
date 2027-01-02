@@ -3,6 +3,7 @@
 // Errors from Chrome and Playwright can carry the meeting link, addresses and page text; none of that
 // leaves this file.
 import type { JoinFailure } from '../../../contracts/meeting.js';
+import { withoutHidden } from '../../../text/hidden.js';
 import { ProfileInUseError } from './attach.js';
 import { ChromeMissingError } from './chrome.js';
 import { NoDisplayError } from './display.js';
@@ -47,10 +48,7 @@ function cleanMessage(raw: unknown): string {
     .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, '<address>')
     .replace(/\b[0-9a-f]{1,4}(?::[0-9a-f]{0,4}){2,7}\b/gi, '<address>')
     .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/gi, '<address>')
-    .replace(/"[^"]*"|'[^']*'|`[^`]*`/g, '<text>')
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are removed from the log.
-    .replace(/[\u0000-\u001f\u007f]/g, '')
-    .trim();
-  const message = call + cleaned;
+    .replace(/"[^"]*"|'[^']*'|`[^`]*`/g, '<text>');
+  const message = call + withoutHidden(cleaned, 'control').trim();
   return message.length > MAX_MESSAGE ? `${message.slice(0, MAX_MESSAGE)}…` : message;
 }

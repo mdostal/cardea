@@ -41,7 +41,7 @@ const BACK_WITHIN_MS = 90_000;
 /** The country codes of one and two digits; every other one has three. */
 const WRITTEN = /^\+(1|7|2[07]|3[0-469]|4[013-9]|5[1-8]|6[0-6]|8[1246]|9[0-58]|\d{3})(\d+)$/;
 
-/** A number in groups a person can read out: `+1 555 010 0199`. Anything else stays as it is. */
+/** A number in groups a person can read out: `+1 303 555 0199`. Anything else stays as it is. */
 export function readable(number: string): string {
   const [, country, rest] = WRITTEN.exec(number) ?? [];
   return country && rest ? `+${country} ${rest.replace(/\d{3}(?=\d{2})/g, '$& ')}` : number;

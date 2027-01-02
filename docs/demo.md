@@ -14,7 +14,7 @@ A visitor lands on Home for Example Studio, an invented business that is already
 receptionist answering. Every page of the menu shows example data: calls and messages, meetings (one
 with written notes and action items), bookings (one waiting for approval), contacts, knowledge, the
 assistants Robin and Sky and their comparison, the phone number, the finished setup interview and an
-approval. Everything in it is invented: names, `example.com` addresses and `+1 555 01xx` numbers.
+approval. Everything in it is invented: names, `example.com` addresses and `+1 303 555 01xx` numbers.
 Anything that would change something answers with one line, "Not in the demo: this needs Cardea
 installed.", never an error.
 

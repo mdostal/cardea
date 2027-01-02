@@ -94,10 +94,10 @@ const SAMPLE_INPUTS: Record<string, Record<string, unknown>> = {
   'knowledge.approve': { slug: 'studio', draft: '0123456789abcdef', except: [], answering: false },
   'knowledge.import': { slug: 'studio', file: { name: 'faq.yaml', text: 'version: 1\nentries: []\n' }, prune: true },
   'contacts.import': { slug: 'studio', file: { name: 'people.csv', text: 'Name,Email\n' } },
-  'memory.account.set': { slug: 'studio', phone: '+15550101', key: 'plan', value: 'Pro' },
+  'memory.account.set': { slug: 'studio', phone: '+13035550101', key: 'plan', value: 'Pro' },
   'memory.account.import': {
     slug: 'studio',
-    file: { name: 'accounts.csv', text: 'phone,key,value\n+15550101,plan,Pro\n' },
+    file: { name: 'accounts.csv', text: 'phone,key,value\n+13035550101,plan,Pro\n' },
     dry_run: false,
   },
   'memory.cards.build': { slug: 'studio', dry_run: false },
@@ -163,7 +163,7 @@ function makeRecordingRegistry(op: AnyOperation) {
       if (op.name === 'calls.live.forward') return { session_id: 'call-1', target_id: 'operator', simulated: false };
       if (op.name === 'calls.live.end') return { session_id: 'call-1', ended: true, changed: true };
       if (op.name === 'numbers.buy') {
-        return { receptionist: 'studio', number: '+15550100001', how: 'bought', next: 'cardea numbers bind studio' };
+        return { receptionist: 'studio', number: '+13035550101', how: 'bought', next: 'cardea numbers bind studio' };
       }
       if (op.name === 'numbers.bind') {
         return { receptionist: 'studio', number: '+14155550100', bound: 'now', next: 'cardea start' };

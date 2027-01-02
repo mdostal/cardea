@@ -60,7 +60,7 @@ With no mail connection the email is not held and the contact still is. The addr
 - A text file or pasted notes, such as a Circleback export or a transcript. The screen reads a file in the browser as text and sends that.
 - With `--calls <n>` (up to 50), your most recent calls: the Circleback notes, actions and transcript of a compared meeting, and your own lines of a call. Cardea's record of what a caller said is not read. A Circleback transcript holds everyone's words, so each suggestion names its source.
 
-It all happens on this install. No model reads the text: fixed patterns in code (`rules-learn/suggest.ts`) look for plainly worded rules, such as "always put +15550100199 through", "a server outage is urgent", "urgent only between 8am and 8pm", "never promise a delivery date", "ask sellers to send a one-pager", "for a referral we pay 10%" and "send me a daily list". Rules worded some other way are not found. A recording is read only through its transcript.
+It all happens on this install. No model reads the text: fixed patterns in code (`rules-learn/suggest.ts`) look for plainly worded rules, such as "always put +13035550199 through", "a server outage is urgent", "urgent only between 8am and 8pm", "never promise a delivery date", "ask sellers to send a one-pager", "for a referral we pay 10%" and "send me a daily list". Rules worded some other way are not found. A recording is read only through its transcript.
 
 Nothing applies without a yes. Each suggestion is a `settings.set` key and value, or a never-say phrase for `settings.rules.set`; "Use this" makes that change, with its usual confirmation, and a protected one waits for approval. The operation needs the `read_sensitive` scope, and the values and sentences come back only as marked untrusted data.
 
@@ -81,7 +81,7 @@ Nothing applies without a yes. Each suggestion is a `settings.set` key and value
 | `house_rules.delivery` | `now` | no |
 | `house_rules.delivery_score` | `70` | no |
 
-A caller in `always_through` or `never_through` is a phone number in international form (`+15550100199`) or an email address. Each entry is stored in normalised form: separators are stripped from numbers and addresses are lower-cased. `urgent_hours` is read in the booking time zone. Its end may come before its start, for hours that run past midnight.
+A caller in `always_through` or `never_through` is a phone number in international form (`+13035550199`) or an email address. Each entry is stored in normalised form: separators are stripped from numbers and addresses are lower-cased. `urgent_hours` is read in the booking time zone. Its end may come before its start, for hours that run past midnight.
 
 `delivery` sets how things reach the operator: `now` sends each one at once, `daily` gathers them in the daily list, and `above_score` sends one at once only when its value score is at least `delivery_score` (0 to 100).
 

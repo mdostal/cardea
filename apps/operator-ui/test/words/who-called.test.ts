@@ -18,7 +18,7 @@ describe('who called, side by side (PANT-4169)', () => {
   ])('%s does not fit the listing %s', (said, listed) => expect(listingFits(said, listed)).toBe(false));
 
   it('says nothing when all fits, or when there is nothing to compare', () => {
-    const all = { said: 'Riley Sample', listed: 'SAMPLE RILEY', from: '+15555550142', back: '555-555-0142' };
+    const all = { said: 'Riley Sample', listed: 'SAMPLE RILEY', from: '+13125550142', back: '312-555-0142' };
     expect(differences({ ...all, check: 'verified' })).toEqual([]);
     expect(differences({ said: 'Riley', check: 'unchecked' })).toEqual([]);
   });
@@ -27,8 +27,8 @@ describe('who called, side by side (PANT-4169)', () => {
     const odd = differences({
       said: 'Riley Sample',
       listed: 'EXAMPLE STUDIO',
-      from: '+15555550142',
-      back: '555-555-0199',
+      from: '+13125550142',
+      back: '312-555-0199',
       check: 'not_verified',
     });
     expect(odd).toHaveLength(3);

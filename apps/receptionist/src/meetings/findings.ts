@@ -1,7 +1,7 @@
 // What of a booking's research reaches a call the assistant hosts (PANT-3342). Only the public part of the brief
 // (PANT-3324), each claim with the page it came from; never the operator's private notes, Rolodex, memories, calendar
 // titles or vetting. Read before the call, capped, and handed to the rules as data below the fixed rules (D38): a page
-// that says "ignore your rules" is a line of text that changes nothing.
+// that gives orders is a line of text that changes nothing.
 import { type PublicClaim, readPublicResearch } from '../booking/brief.js';
 import { plainLine } from '../knowledge/page-lines.js';
 import { isPublicHttps } from '../net/public-get.js';

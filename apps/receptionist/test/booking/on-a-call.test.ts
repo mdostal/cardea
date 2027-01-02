@@ -21,7 +21,7 @@ import { hearOffer } from '../support/hear-offer.js';
 function partyTurn(sessionId: string, text: string): Turn {
   return {
     sessionId,
-    contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
+    contact: { contactId: '+13035550123', assurance: 'carrier_attested' },
     modality: 'text',
     parts: [{ type: 'text', text, origin: 'party' }],
   };
@@ -77,7 +77,7 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
       adapter,
       store,
       settings: { mode: 'book', event_type: '101', days_ahead: 14, daily_limit: 10, time_zone: 'UTC' },
-      contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
+      contact: { contactId: '+13035550123', assurance: 'carrier_attested' },
       now: () => Date.parse('2026-12-14T10:00:00.000Z'),
       confirmedEmail: 'alex@example.com',
     });
@@ -103,7 +103,7 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
         context: async () => booking.contextParts(),
         scriptedLines: { apology: 'Sorry.', limit: 'Limit.', refusal: 'Refused.', handoff: 'Message.' },
       },
-      { sessionId: 'sess-1', contact: { contactId: '+15550100123', assurance: 'carrier_attested' } },
+      { sessionId: 'sess-1', contact: { contactId: '+13035550123', assurance: 'carrier_attested' } },
     );
 
     const replies = await collectReplies(
@@ -136,7 +136,7 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
       adapter,
       store,
       settings: { mode: 'book', event_type: '101', days_ahead: 14, daily_limit: 10, time_zone: 'UTC' },
-      contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
+      contact: { contactId: '+13035550123', assurance: 'carrier_attested' },
       now: () => Date.parse('2026-12-14T10:00:00.000Z'),
       confirmedEmail: 'alex@example.com',
     });
@@ -164,7 +164,7 @@ describe('D4.14 booking on a call (booking.mode: book)', () => {
         context: async () => booking.contextParts(),
         scriptedLines: { apology: 'Sorry.', limit: 'Limit.', refusal: 'Refused.', handoff: 'Message.' },
       },
-      { sessionId: 'sess-2', contact: { contactId: '+15550100123', assurance: 'carrier_attested' } },
+      { sessionId: 'sess-2', contact: { contactId: '+13035550123', assurance: 'carrier_attested' } },
     );
 
     const replies = await collectReplies(

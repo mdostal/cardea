@@ -35,7 +35,7 @@ describe('M6.52 erasing a contact removes vector rows from cardea.db byte by byt
         {},
       )) as MemoryCapability;
 
-      const phone = '+15550100999';
+      const phone = '+13035550199';
       const contactId = contactIdFor(salt, 'phone', phone);
       const uniquePassage = 'Caller: Please check the lithographproof8821 status.';
       // Distinctive 8-float signature unlikely to appear anywhere else in SQLite pages.

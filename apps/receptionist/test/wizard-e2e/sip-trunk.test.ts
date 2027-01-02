@@ -23,7 +23,7 @@ function sipAnswers(install: FakeInstall, overrides: Record<string, string | boo
     'reach.carrier': 'sip-trunk',
     'channel.phone-sip.carrier': 'flowroute',
     'channel.phone-sip.trunk_host': 'sip.example.com',
-    'channel.phone-sip.numbers': '+15555550100, +15555550104',
+    'channel.phone-sip.numbers': '+13125550100, +13125550104',
     'channel.phone-sip.transport': 'udp',
     'channel.phone-sip.forward_mode': 'bridge',
     'channel.phone-sip.SIP_USERNAME_FILE': join(install.scratch, 'sip.user'),
@@ -46,7 +46,7 @@ it('sets up a SIP trunk receptionist on the LiveKit runtime with the credentials
 
   const shown = (await h.run(['settings', 'show', 'studio'])).out;
   expect(shown).toContain('sip.example.com');
-  expect(shown).toContain('+15555550104');
+  expect(shown).toContain('+13125550104');
   expect(h.printed()).not.toContain(PASSWORD);
   expect(h.outbound).toEqual([]);
 });

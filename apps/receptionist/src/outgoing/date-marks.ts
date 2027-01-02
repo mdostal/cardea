@@ -96,7 +96,7 @@ export function namesTime(text: string): boolean {
     .replace(/[\u2010-\u2015\u2212]/g, '-')
     .replace(/[\u2018\u2019\u02bc]/g, "'")
     // Bold and underlined words, and signs nobody sees.
-    .replace(/[*_~`\u00ad\u200b-\u200f\u2060\ufeff]/g, '')
+    .replace(/[*_~`\p{Cf}]/gu, '')
     // A link says a day only where it is written like one.
     .replace(/(?:https?:\/\/|www\.)\S+/gi, (link) => (/\d[-/.:_T]\d/.test(link) ? link : ' '));
   for (const pattern of SURELY_NOT) left = left.replace(pattern, ' ').replace(/\s+/g, narrow);

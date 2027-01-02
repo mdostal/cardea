@@ -5,7 +5,7 @@ import { linkContact } from '../../src/knowledge/contact-links.js';
 import { CONTACT_LINK_ACTION, writeAudit } from '../../src/log/audit.js';
 import { call, OTHER_PHONE, PHONE, rig, rows } from './support.js';
 
-const THIRD_PHONE = '+15555550188';
+const THIRD_PHONE = '+13125550188';
 
 describe('contacts.forget and linked accounts', () => {
   it('a linked account is erased with the person, and an unlinked one is not', async () => {

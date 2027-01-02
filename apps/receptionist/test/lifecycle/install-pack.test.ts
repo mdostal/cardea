@@ -24,7 +24,7 @@ import { ACCOUNT_KEY, alphaAnswers, request } from '../wizard/setup-support.js';
 
 const KEY = 'test-account-key-0000-stays-here';
 const BY = { actor: 'operator', via: 'cli' } as const;
-const NUMBER = '+15550100123';
+const NUMBER = '+13035550123';
 
 async function facts(home: HomePath) {
   const system = await openSystemStore(home);

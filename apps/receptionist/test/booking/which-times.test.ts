@@ -44,7 +44,7 @@ function fakeAdapter(slots: readonly string[]): BookingAdapter {
 function partyTurn(sessionId: string, text: string): Turn {
   return {
     sessionId,
-    contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
+    contact: { contactId: '+13035550123', assurance: 'carrier_attested' },
     modality: 'text',
     parts: [{ type: 'text', text, origin: 'party' }],
   };
@@ -88,7 +88,7 @@ describe('D4.20 & D4.21 which times are offered', () => {
       adapter,
       store,
       settings: { mode: 'hold', event_type: '101', days_ahead: 14, daily_limit: 10, notice_hours: 4, time_zone: 'UTC' },
-      contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
+      contact: { contactId: '+13035550123', assurance: 'carrier_attested' },
       now: () => nowMs,
     });
 
@@ -117,7 +117,7 @@ describe('D4.20 & D4.21 which times are offered', () => {
       adapter,
       store,
       settings: { mode: 'hold', event_type: '101', days_ahead: 14, daily_limit: 10, notice_hours: 4, time_zone: 'UTC' },
-      contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
+      contact: { contactId: '+13035550123', assurance: 'carrier_attested' },
       now: () => nowMs,
     });
 
@@ -200,7 +200,7 @@ describe('D4.20 & D4.21 which times are offered', () => {
 
     const live = await host.begin({
       channelSessionRef: 'ch-1',
-      contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
+      contact: { contactId: '+13035550123', assurance: 'carrier_attested' },
       mode: 'screen',
     });
 

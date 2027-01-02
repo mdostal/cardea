@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { deriveContactId } from '../../src/contracts/index.js';
 
 // Fictional numbers from the reserved 555-01xx range.
-const number = '+15555550123';
-const other = '+15555550188';
+const number = '+13125550123';
+const other = '+13125550188';
 
 describe('deriveContactId', () => {
   it('stable per receptionist, opaque, never the number', () => {

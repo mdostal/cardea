@@ -71,7 +71,7 @@ describe('S7.11 call review export to conversation fixture', () => {
             {
               idx: 2,
               role: 'party',
-              text: 'Call me on +1-555-234-5678 or email jordan.example@northwind.example.org. Our office is at 42 Maple Street.',
+              text: 'Call me on +1-720-555-0178 or email jordan.example@northwind.example.org. Our office is at 42 Maple Street.',
             },
             {
               idx: 3,
@@ -84,7 +84,7 @@ describe('S7.11 call review export to conversation fixture', () => {
           id: 'msg-1',
           contactId: 'ct_aaaaaaaaaaaaaaaaaaaaaaaa',
           callerName: 'Jordan Example',
-          callbackNumber: '+1-555-234-5678',
+          callbackNumber: '+1-720-555-0178',
           reason: 'book design',
           summary: 'Jordan Example called.',
           summaryProvenance: 'summary',
@@ -143,7 +143,7 @@ describe('S7.11 call review export to conversation fixture', () => {
 
       // Must contain none of the original personal details.
       expect(fileText).not.toContain('Jordan');
-      expect(fileText).not.toContain('555-234-5678');
+      expect(fileText).not.toContain('720-555-0178');
       expect(fileText).not.toContain('northwind.example.org');
       expect(fileText).not.toContain('42 Maple Street');
       expect(fileText).not.toContain('Northwind Publishing');

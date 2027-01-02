@@ -28,7 +28,11 @@ const ready: WizardFound = {
         adapter: 'llm.openai-compatible',
         settings: 'model=llama3.2, baseUrl=http://127.0.0.1:11434/v1',
       },
-      { capability: 'numbers', adapter: 'numbers.plivo', settings: 'country=US, numberId=15550100, e164=+15550100' },
+      {
+        capability: 'numbers',
+        adapter: 'numbers.plivo',
+        settings: 'country=US, numberId=13035550100, e164=+13035550100',
+      },
     ],
   },
   keys: { plivoAuthId: true, plivoAuthToken: true, deepgram: true },
@@ -85,7 +89,7 @@ describe('a live run refuses, before spending, when the wizard does not hold a p
       note: 'one, two',
     });
     expect(settingsOf('-')).toEqual({});
-    expect(wizardNumber(ready.receptionist as NonNullable<WizardFound['receptionist']>)).toBe('+15550100');
+    expect(wizardNumber(ready.receptionist as NonNullable<WizardFound['receptionist']>)).toBe('+13035550100');
   });
 });
 
@@ -151,7 +155,7 @@ describe('the carrier fixtures a live run keeps', () => {
           method: 'POST',
           path: '/hooks/r1a2b3/voice',
           params: {
-            From: '14155552671',
+            From: '14155550171',
             To: '14155550199',
             CallUUID: '1b4e28ba-2fa1-11d2-883f-0016d3cca427',
             Speech: 'my name is somebody',
@@ -162,7 +166,7 @@ describe('the carrier fixtures a live run keeps', () => {
         },
         { to: 'phones', method: 'POST', path: '/la/caller/hangup', params: {}, headers: [], socket: false },
       ],
-      { '14155552671': '14155550104' },
+      { '14155550171': '14155550104' },
       '2026-12-19',
     );
     expect(fixture.callbacks[0]).toEqual({
@@ -171,7 +175,7 @@ describe('the carrier fixtures a live run keeps', () => {
       path: '/hooks/<route>/voice',
       params: {
         From: '14155550104',
-        To: '15555550100',
+        To: '13125550100',
         CallUUID: '00000000-0000-0000-0000-000000000000',
         Speech: '<dropped>',
         Direction: 'inbound',

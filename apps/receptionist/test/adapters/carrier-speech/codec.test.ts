@@ -17,9 +17,9 @@ const documented = {
     sessionId: 'session-fixture-0001',
     accountSid: 'account-fixture-0001',
     callSid: 'call-fixture-0001',
-    from: '+15555550101',
-    to: '+15555550100',
-    forwardedFrom: '+15555550102',
+    from: '+13125550101',
+    to: '+13125550100',
+    forwardedFrom: '+13125550102',
     callerName: '',
     direction: 'inbound',
     callType: 'PSTN',
@@ -90,6 +90,6 @@ describe('carrier speech codec', () => {
     });
     const end = JSON.parse(endMessage({ v: 1, kind: 'forward', targetId: 'op-1' }));
     expect(end).toEqual({ type: 'end', handoffData: JSON.stringify({ v: 1, kind: 'forward', targetId: 'op-1' }) });
-    expect(() => endMessage({ v: 1, kind: 'forward', targetId: '+15555550100' })).toThrow();
+    expect(() => endMessage({ v: 1, kind: 'forward', targetId: '+13125550100' })).toThrow();
   });
 });

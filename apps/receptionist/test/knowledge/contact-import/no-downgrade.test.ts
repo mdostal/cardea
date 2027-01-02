@@ -21,7 +21,7 @@ describe('M5.34 no relation downgrade', () => {
       value: 'client',
     });
 
-    const csv = ['Name,Email,Phone', 'Different Name,client@example.com,+15555550199'].join('\n');
+    const csv = ['Name,Email,Phone', 'Different Name,client@example.com,+13125550199'].join('\n');
     const report = (await h.invoke(
       'contacts.import',
       {
@@ -40,7 +40,7 @@ describe('M5.34 no relation downgrade', () => {
     })) as { contact: { name: string; phone: string | null; relations: { rel: string; value: string }[] } };
 
     expect(shown.contact.name).toBe('Client Name');
-    expect(shown.contact.phone).toBe('+15555550199');
+    expect(shown.contact.phone).toBe('+13125550199');
     expect(shown.contact.relations).toEqual([
       {
         rel: 'relates_to_operator',

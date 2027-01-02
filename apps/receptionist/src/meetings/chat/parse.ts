@@ -14,6 +14,7 @@
 // - `meet_recording`: "00:12:34.567,00:12:34.567" then "Alex Rivera : the message", time from the start
 //   of the recording, as Meet saves the chat beside a recording.
 import type { MeetingPlatform } from '../../contracts/meeting.js';
+import { withoutByteOrderMark } from '../../text/hidden.js';
 
 export const CHAT_FORMATS = ['auto', 'meet', 'zoom', 'teams'] as const;
 export type ChatFormat = (typeof CHAT_FORMATS)[number];
@@ -218,7 +219,7 @@ function body(lines: readonly string[], layout: ChatLayout): { text: string; sys
 
 /** Reads a saved chat. Fails with a sentence for the operator when no message is found. */
 export function parseChat(raw: string, format: ChatFormat = 'auto'): ParseChatResult {
-  const lines = raw.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
+  const lines = withoutByteOrderMark(raw).split(/\r\n|\r|\n/);
   const layout = layoutOf(lines, format);
   if (layout === undefined) return { ok: false, reason: NOT_A_CHAT };
   const read = readers[layout];

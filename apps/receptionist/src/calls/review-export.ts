@@ -14,7 +14,7 @@ import { REVIEW_REPLAY_TARGET } from './review-replay.js';
 
 export const PLACEHOLDER_NAME = 'Riley Sample';
 export const PLACEHOLDER_FIRST_NAME = 'Riley';
-export const PLACEHOLDER_PHONE = '+15555550100';
+export const PLACEHOLDER_PHONE = '+13125550100';
 export const PLACEHOLDER_EMAIL = 'caller@example.com';
 export const PLACEHOLDER_ADDRESS = '100 Example Street';
 export const PLACEHOLDER_ORG = 'Example Organisation';
@@ -23,7 +23,7 @@ const REVIEW_REPLAY_FACTS = { name: PLACEHOLDER_NAME, company: PLACEHOLDER_ORG, 
 
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 
-// Matches international or local phone numbers (e.g. +44 7700 900123, (555) 234-5678, 07700 900123).
+// Matches international or local phone numbers (e.g. +44 7700 900123, (720) 555-0178, 07700 900123).
 const PHONE_RE = /(?<!\w)(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)[\s.-]?|\d{2,4}[\s.-])\d{3,4}[\s.-]?\d{3,4}(?!\w)/g;
 
 // Matches common street addresses (e.g. "123 Oak Street", "45 Baker Ave") and UK postcodes.

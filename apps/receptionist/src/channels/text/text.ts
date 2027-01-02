@@ -1,11 +1,10 @@
 // What the text session runner does to text (c4-channel-message-contract): inbound text is capped
 // and stripped before the engine sees it, and a long reply is split at sentence ends.
+
+import { withoutHidden } from '../../text/hidden.js';
 import { INBOUND_TEXT_CAP, MAX_REPLY_PARTS } from './limits.js';
 
 /** Control characters other than line feed and tab, and the bidirectional marks and overrides. */
-// biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point
-const STRIPPED = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
-
 export interface CleanText {
   text: string;
   /** The message was longer than the cap and was cut. */
@@ -14,7 +13,7 @@ export interface CleanText {
 
 /** Strips control and bidirectional override characters, then caps the text at `cap` characters. */
 export function cleanInbound(raw: string, cap = INBOUND_TEXT_CAP): CleanText {
-  const stripped = raw.replace(STRIPPED, '').replace(/\r\n?/g, '\n').trim();
+  const stripped = withoutHidden(raw, 'direction', { keep: '\t\n' }).replace(/\r\n?/g, '\n').trim();
   const chars = Array.from(stripped);
   if (chars.length <= cap) return { text: stripped, cut: false };
   return { text: chars.slice(0, cap).join(''), cut: true };

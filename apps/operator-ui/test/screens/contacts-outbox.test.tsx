@@ -38,7 +38,7 @@ const listed = (rows: OutboxProposalRow[], over: Record<string, unknown> = {}) =
   },
   untrusted: {
     'proposals[0].name': { text: HOSTILE, source: 'party' as const, truncated: false },
-    'proposals[0].phones[0]': { text: '+15555550123', source: 'party' as const, truncated: false },
+    'proposals[0].phones[0]': { text: '+13125550123', source: 'party' as const, truncated: false },
     'proposals[0].summary': { text: `Wants a demo. ${HOSTILE}`, source: 'summary' as const, truncated: false },
   },
 });
@@ -51,7 +51,7 @@ describe('the Contacts outbox screen', () => {
     expect(within(list).getAllByText(HOSTILE).length).toBeGreaterThan(0);
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('script')).toBeNull();
-    expect(within(list).getByText('+15555550123')).toBeTruthy();
+    expect(within(list).getByText('+13125550123')).toBeTruthy();
     expect(within(list).getByText('Waiting for you', { exact: false })).toBeTruthy();
     // The text sits in the marked, untrusted block.
     expect(list.querySelector('.untrusted[data-source="party"]')).not.toBeNull();

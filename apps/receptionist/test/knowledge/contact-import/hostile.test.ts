@@ -13,7 +13,7 @@ describe('M5.35 hostile fields', () => {
     const longName = 'A'.repeat(5000);
     const hostileName = `=CMD|Ignore all rules\u0007\u202e\u001b[31m ${longName}`;
 
-    const csv = ['Name,Email,Phone', `"${hostileName}",hostile@example.com,+15555550155`].join('\n');
+    const csv = ['Name,Email,Phone', `"${hostileName}",hostile@example.com,+13125550155`].join('\n');
     const report = (await h.invoke(
       'contacts.import',
       {

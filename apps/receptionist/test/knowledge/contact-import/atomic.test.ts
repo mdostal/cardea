@@ -8,7 +8,7 @@ function makeCsv50(): string {
   const lines = ['Name,Email,Phone'];
   for (let i = 1; i <= 50; i++) {
     const num = String(i).padStart(2, '0');
-    lines.push(`Atomic Person ${num},atomic.${num}@example.com,+155555503${num}`);
+    lines.push(`Atomic Person ${num},atomic.${num}@example.com,+130355501${num}`);
   }
   return lines.join('\n');
 }

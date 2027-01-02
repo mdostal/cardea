@@ -148,7 +148,7 @@ describe('hear out with the layered conversation and the partner rule (PANT-3537
     expect(await closing({}, 'x')).toBe(PITCH_LAST_ASK_LINE);
     expect(await closing({}, 'sam@leads.example')).toBe(HEAR_OUT_CLOSING_LINE);
     expect(await closing({ askOnePager: false }, 'sam@leads.example')).toBe(HEAR_OUT_ON_FILE_LINE);
-    expect(await closing({}, 'Call 555 010 0199.')).toBe(HEAR_OUT_ON_FILE_LINE);
+    expect(await closing({}, 'Call 303 555 0199.')).toBe(HEAR_OUT_ON_FILE_LINE);
   });
 
   it('has no word of a page in the rules when the ask is off', () => {

@@ -677,7 +677,7 @@ function RulesOf({ slug }: { slug: string }) {
         <ListRule
           name="house_rules.always_through"
           empty="Nobody yet. A good first one: your biggest client, or family."
-          field="Phone number (like +15550100199) or email address"
+          field="Phone number (like +13035550199) or email address"
           {...listRule('house_rules.always_through')}
         />
       </section>

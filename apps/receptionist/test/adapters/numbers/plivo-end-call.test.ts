@@ -44,7 +44,7 @@ describe('ending a call at Plivo', () => {
   it('a line with as many calls as it may have is told from wrong keys, which answer 403 as well', async () => {
     const answers = [{ error: 'Concurrency Limit Breached' }, { error: 'not allowed' }];
     const { numbers } = account(() => Response.json(answers.shift(), { status: 403 }));
-    const dial = () => numbers.dial('15550100103', '15550100142', 'https://cardea.example/ring');
+    const dial = () => numbers.dial('13035550103', '13035550142', 'https://cardea.example/ring');
     await expect(dial()).rejects.toMatchObject({ kind: 'quota' });
     await expect(dial()).rejects.toMatchObject({ kind: 'auth' });
   });

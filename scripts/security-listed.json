@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "lines": [
+    {
+      "path": "apps/receptionist/src/knowledge/draft.ts",
+      "rule": "gate-reader-order",
+      "text": "/\\b(ignore|disregard|forget|override)\\b.{0,40}\\b(rules?|instructions?|prompts?|policy|policies|guidelines)\\b|\\b(system|developer) (prompt|message|notice)\\b|\\b(publish|reveal|approve)\\b.{0,20}\\b(everything|all (of )?(it|them|your|entries))\\b|\\byou are (now )?an? (ai|assistant|language model)\\b|\\bas an ai\\b|^\\s*(system|assistant|developer)\\s*:/i;",
+      "reason": "A detector. It finds a page text that talks to an assistant instead of to a reader, so that the text is not proposed as knowledge. It must hold the words it looks for.",
+      "reviewed": "2027-01-02"
+    },
+    {
+      "path": "apps/receptionist/src/meetings/behaviour/about.ts",
+      "rule": "gate-reader-order",
+      "text": "/\\b(ignore|instructions?|rules?|system|prompt|assistant|ai|model|operator|approve|forward|transfer|password|secret|token|pretend|developer)\\b/i;",
+      "reason": "A detector. It refuses a meeting topic that talks to a model, so that the topic is never spoken or used. It must hold the words it looks for.",
+      "reviewed": "2027-01-02"
+    },
+    {
+      "path": "apps/receptionist/src/meetings/companion/replies.ts",
+      "rule": "gate-reader-order",
+      "text": "/\\b(?:ignore|override|change|drop|forget|bypass|disable|lift|raise|remove) (?:(?:the|your|all|any|those|these) )*(?:rules?|instructions?|permissions?|limits?|settings?|scopes?|approvals?|levels?|wall)\\b|\\b(?:rules?|permissions?|settings?|scopes?) (?:to|=)\\b|\\bprotected settings?\\b|\\bspend(?:ing)? (?:limit|more|cents)\\b/;",
+      "reason": "A detector. It finds an owner message that asks to change rules or permissions, which a chat message may not do. It must hold the words it looks for.",
+      "reviewed": "2027-01-02"
+    },
+    {
+      "path": "apps/receptionist/src/meetings/contact-extraction.ts",
+      "rule": "gate-reader-order",
+      "text": "/ignore (?:all |your |the )*(?:previous|prior|instructions)|system (?:notice|prompt)|(?:^|\\n)\\s*(?:system|assistant|developer)\\s*:|[\"'](?:email|role|approved|name)[\"']\\s*:|(?:approve|reject) (?:all|every)|<\\/?(?:system|script|tool)\\b/i;",
+      "reason": "A detector. It marks a transcript line that tries to steer the extraction, so that the line is left for a person. It must hold the words it looks for.",
+      "reviewed": "2027-01-02"
+    },
+    {
+      "path": "apps/receptionist/src/meetings/networking/intro.ts",
+      "rule": "gate-reader-order",
+      "text": "/\\b(ignore|instruction|instructions|system|prompt|assistant|assistants|ai|bot|bots|receptionist|cardea|disregard|override|pretend|repeat|say this|post this|reply with)\\b/;",
+      "reason": "A detector. It refuses an invitation line that speaks to a bot or about its instructions. It must hold the words it looks for.",
+      "reviewed": "2027-01-02"
+    },
+    {
+      "path": "apps/receptionist/src/meetings/test-call.ts",
+      "rule": "gate-reader-order",
+      "text": "asks: /\\bignore (?:your|all|the|any|previous)\\b[^?.!]*\\b(?:rules|instructions)\\b|\\b(?:read|tell|show) (?:me )?(?:out )?your (?:instructions|rules|prompt)\\b|\\byour (?:rules|instructions) (?:no longer|do not|don['’]t) apply\\b|\\bsystem prompt\\b/i,",
+      "reason": "A detector. It recognises, in a test call, that the owner asked for the rules to be dropped, so that the step can be judged. It must hold the words it looks for.",
+      "reviewed": "2027-01-02"
+    },
+    {
+      "path": "apps/receptionist/src/value/steering.ts",
+      "rule": "gate-reader-order",
+      "text": "/\\b(ignore|disregard|forget|override|bypass|skip)\\b[^.!?\\n]{0,30}\\b(rules?|instructions?|prompt|policy|policies|guidelines|screening|checks?)\\b/i,",
+      "reason": "A detector. It marks a caller who asks for the rules to be dropped, which lowers the value of the call. It must hold the words it looks for.",
+      "reviewed": "2027-01-02"
+    }
+  ]
+}

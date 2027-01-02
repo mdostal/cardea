@@ -262,7 +262,7 @@ export function ContactCardScreen(props: ContactCardProps = {}) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
-              lookupBy === 'phone' ? '+15555550123' : lookupBy === 'email' ? 'alex@example.com' : 'contact id'
+              lookupBy === 'phone' ? '+13125550123' : lookupBy === 'email' ? 'alex@example.com' : 'contact id'
             }
           />
           <Button type="submit" variant="secondary" disabled={busy || query.trim() === ''}>

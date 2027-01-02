@@ -114,7 +114,7 @@ cardea knowledge approve <slug> <draft id>
 
 - **What it proposes**: what the company does, its offers, who it helps, how work starts, prices and the questions the page answers, at most 20 entries. Fixed rules read the headings and sentences; no model takes part. The text is the page's own words, so a price is there only if the page writes one (or writes how it is set). Beside each entry stands the line it came from.
 - **It stays private.** The list is kept beside the entries, not among them: no conversation can read it, whatever levels the receptionist has. `cardea knowledge drafts <slug>` shows it again. A new draft takes the place of the one before.
-- **The page is data.** Nothing in it is followed. A line that talks to an assistant ("ignore your rules") is left out and counted in `left_out`; anything else a page says is at most text in your list. Over the API and MCP the text comes back under `untrusted`.
+- **The page is data.** Nothing in it is followed. A line that gives orders to an assistant is left out and counted in `left_out`; anything else a page says is at most text in your list. Over the API and MCP the text comes back under `untrusted`.
 - **You approve once, at the terminal.** `knowledge approve` shows every entry word for word and asks. `--except 2,5` leaves entries out by number. The id names exactly the list you read: when the list changed, nothing is approved. Over the API or MCP it creates a pending approval. An entry that is public word for word already is left as it is; one whose title is taken gets an id of its own (`similar_entry` names the other one), and nothing you wrote is overwritten.
 - **Answering.** Entries are heard only when answering is on ([response-rules.md](response-rules.md)). After the approval the terminal offers to switch it on; `--answering` does both in one approval.
 
@@ -230,7 +230,7 @@ Open **Knowledge** in the menu. It asks one thing, your web address; choose **I 
 
 Reading the site again adds only what is new or changed, with the old words beside the new ones. It never overwrites what you kept, edited, dropped or wrote. Editing a shared fact changes what callers hear only after another approval. **Stop sharing** ends it at once.
 
-What a page says is data. A line that talks to an assistant ("ignore your rules") is left out and counted. No page can keep a fact, approve one or change a setting.
+What a page says is data. A line that gives orders to an assistant is left out and counted. No page can keep a fact, approve one or change a setting.
 
 The name, logo, colour and social links of the home page are offered apart from the facts. A kept one is remembered and nothing more: no screen uses it yet.
 

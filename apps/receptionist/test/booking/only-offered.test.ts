@@ -17,7 +17,7 @@ import { calcomBookingAdapter, fakeCalcomBooking } from '../support/fake-calcom-
 function partyTurn(sessionId: string, text: string): Turn {
   return {
     sessionId,
-    contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
+    contact: { contactId: '+13035550123', assurance: 'carrier_attested' },
     modality: 'text',
     parts: [{ type: 'text', text, origin: 'party' }],
   };
@@ -67,7 +67,7 @@ describe('D4.15 only offered options and times', () => {
       adapter,
       store,
       settings: { mode: 'book', event_type: '101', days_ahead: 14, daily_limit: 10, time_zone: 'UTC' },
-      contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
+      contact: { contactId: '+13035550123', assurance: 'carrier_attested' },
       now: () => Date.parse('2026-12-14T10:00:00.000Z'),
     });
     await booking.refreshOffers(AbortSignal.timeout(5_000));
@@ -97,7 +97,7 @@ describe('D4.15 only offered options and times', () => {
       },
       {
         sessionId: 'sess-bad-id',
-        contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
+        contact: { contactId: '+13035550123', assurance: 'carrier_attested' },
       },
     );
 
@@ -120,7 +120,7 @@ describe('D4.15 only offered options and times', () => {
       adapter,
       store,
       settings: { mode: 'book', event_type: '101', days_ahead: 14, daily_limit: 10, time_zone: 'UTC' },
-      contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
+      contact: { contactId: '+13035550123', assurance: 'carrier_attested' },
       now: () => Date.parse('2026-12-14T10:00:00.000Z'),
     });
     await booking.refreshOffers(AbortSignal.timeout(5_000));
@@ -144,7 +144,7 @@ describe('D4.15 only offered options and times', () => {
       },
       {
         sessionId: 'sess-bad-time',
-        contact: { contactId: '+15550100123', assurance: 'carrier_attested' },
+        contact: { contactId: '+13035550123', assurance: 'carrier_attested' },
       },
     );
 

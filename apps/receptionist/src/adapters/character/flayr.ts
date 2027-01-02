@@ -29,6 +29,7 @@ import { MANNER_CAPS, MANNER_FILE, mannerLine, mannerOf } from '../../character/
 import { CHARACTER_CAPABILITY, type CharacterAdapter } from '../../contracts/character.js';
 import { CHATTINESS, type CharacterManner, type Chattiness } from '../../contracts/screening.js';
 import { stripControl } from '../../screening/config.js';
+import { withoutHidden } from '../../text/hidden.js';
 import { flayrGuide } from '../provider-guides.js';
 import { GOOGLE_SPEECH_MODELS } from '../tts/google.js';
 import { SPEECH_MODELS } from '../tts/openai.js';
@@ -116,8 +117,7 @@ const asset = z.object({
 const MODEL_FORMATS = new Set<string>(['vrm', 'glb']);
 
 function clean(value: string | undefined, max: number) {
-  return stripControl(value ?? '')
-    .replace(/[\u2028-\u202e\u2066-\u2069]/g, '')
+  return withoutHidden(stripControl(value ?? '').replace(/[\p{Zl}\p{Zp}]/gu, ''), 'direction')
     .slice(0, max)
     .trim();
 }

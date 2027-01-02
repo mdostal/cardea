@@ -11,6 +11,7 @@
 import type { StoredBooking } from '../booking/store.js';
 import { missedKindOf } from '../calls/missed.js';
 import type { ConversationEvent, ConversationEventBus } from '../events/index.js';
+import { withoutHidden } from '../text/hidden.js';
 
 /** The longest summary a notice carries, in characters (code points). */
 export const NOTICE_SUMMARY_MAX = 500;
@@ -73,8 +74,7 @@ export function noticeKind(event: ConversationEvent): NoticeKind | undefined {
 
 /** A summary as a notice carries it: one plain line, no control characters, capped. */
 export function plainSummary(text: string): string {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point.
-  const flat = text.replace(/[\u0000-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]+/g, ' ').trim();
+  const flat = withoutHidden(text, 'direction', { by: ' ' }).trim();
   const chars = Array.from(flat);
   return chars.length <= NOTICE_SUMMARY_MAX ? flat : `${chars.slice(0, NOTICE_SUMMARY_MAX - 1).join('')}…`;
 }

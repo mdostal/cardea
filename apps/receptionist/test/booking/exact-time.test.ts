@@ -63,7 +63,7 @@ function calendar(slots: readonly BookingSlot[] = freeWeek()): BookingAdapter {
   };
 }
 
-const contact = { contactId: '+15550100123', assurance: 'carrier_attested' as const };
+const contact = { contactId: '+13035550123', assurance: 'carrier_attested' as const };
 
 function sessionWith(adapter: BookingAdapter, store: BookingStore): BookingSession {
   return createBookingSession({
@@ -270,7 +270,7 @@ describe('PANT-3423 a held request keeps its time from everybody else', () => {
     const { db, store } = await bookingDb();
     closers.push(async () => db.close());
     const request = await store.create({
-      contactId: '+15550100999',
+      contactId: '+13035550199',
       eventTypeId: 'google-secondary-30m',
       slotStart: WEDNESDAY_NOON,
       slotEnd: '2026-12-16T12:30:00.000Z',

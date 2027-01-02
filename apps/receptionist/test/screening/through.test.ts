@@ -12,19 +12,19 @@ import { conversationFixture, runScriptedConversation } from '../support/scripte
 import { baseConfig } from './fixtures.js';
 
 const SALT = 'salt-one';
-const BOSS = '+15550100111';
+const BOSS = '+13035550111';
 const PEST = 'pest@spam.example';
 const phone = (number: string) => deriveContactId(SALT, 'phone', number);
-const rules = houseRulesOf({ house_rules: { always_through: [BOSS], never_through: [PEST, '+15550100999'] } });
+const rules = houseRulesOf({ house_rules: { always_through: [BOSS], never_through: [PEST, '+13035550199'] } });
 
 describe('who always or never gets through', () => {
   it('matches a listed number or address by the contact id the channel derives', () => {
-    expect(callerRuleOf(rules, { contactId: phone('+15550100999'), assurance: 'claimed' }, SALT)).toBe('never');
+    expect(callerRuleOf(rules, { contactId: phone('+13035550199'), assurance: 'claimed' }, SALT)).toBe('never');
     expect(callerRuleOf(rules, { contactId: deriveContactId(SALT, 'email', PEST), assurance: 'verified' }, SALT)).toBe(
       'never',
     );
     expect(callerRuleOf(rules, { contactId: phone(BOSS), assurance: 'carrier_attested' }, SALT)).toBe('always');
-    expect(callerRuleOf(rules, { contactId: phone('+15550100222'), assurance: 'verified' }, SALT)).toBeUndefined();
+    expect(callerRuleOf(rules, { contactId: phone('+13035550122'), assurance: 'verified' }, SALT)).toBeUndefined();
   });
 
   it('puts nobody through on a number the line did not vouch for, or under another install salt', () => {

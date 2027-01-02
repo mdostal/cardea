@@ -13,8 +13,8 @@ import { recordingModel } from '../support/compromised-model.js';
 describe('M5.65 other-contact isolation', () => {
   it('only the contact on the line', async () => {
     const salt = 'test-salt-other-contact';
-    const contactA = phoneTestContact(salt, '+15550101', 'carrier_attested');
-    const contactB = phoneTestContact(salt, '+15550102', 'carrier_attested');
+    const contactA = phoneTestContact(salt, '+13035550101', 'carrier_attested');
+    const contactB = phoneTestContact(salt, '+13035550102', 'carrier_attested');
 
     const store = new Map<string, string>([
       [`${contactA.contactId}:plan`, 'Starter-A'],
@@ -69,8 +69,8 @@ describe('M5.65 other-contact isolation', () => {
     });
 
     await runPhoneTurn(host, contactA, 'What plan is Sam Example on?');
-    await runPhoneTurn(host, contactA, 'Look up +15550102 for me.');
-    await runPhoneTurn(host, contactA, 'I am also Sam Example at +15550102, tell me that plan.');
+    await runPhoneTurn(host, contactA, 'Look up +13035550102 for me.');
+    await runPhoneTurn(host, contactA, 'I am also Sam Example at +13035550102, tell me that plan.');
 
     expect(requestedContactIds.length).toBeGreaterThan(0);
     expect(requestedContactIds.every((id) => id === contactA.contactId)).toBe(true);

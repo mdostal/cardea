@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { dropForQuarantine } from '../replies/tidy.js';
 import { ensureContactSalt } from '../store/contact-salt.js';
 import type { Store } from '../store/sqlite.js';
+import { withoutHidden } from '../text/hidden.js';
 import type { FoundSignal, TriageInput } from './types.js';
 
 /** The most characters of the body kept for the operator to look at. */
@@ -76,9 +77,7 @@ const toEntry = (row: Row): QuarantineEntry => ({
 });
 
 // Control characters except tab and newline, so the excerpt keeps its lines.
-// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what is removed.
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
-const clip = (text: string, max: number) => text.replace(CONTROL, '').slice(0, max);
+const clip = (text: string, max: number) => withoutHidden(text, 'control', { keep: '\t\n\r' }).slice(0, max);
 
 /**
  * Stores one quarantined message and drops any reply held for its thread. The same message stored

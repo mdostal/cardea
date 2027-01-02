@@ -10,7 +10,7 @@ interface ShownContact {
   relations: { rel: string; value: string; valid_from: string | null; valid_to: string | null; status: string }[];
 }
 
-const PERSON = { slug: 'studio', kind: 'person', name: 'Sam Example', email: 'Sam@Example.com', phone: '+15555550123' };
+const PERSON = { slug: 'studio', kind: 'person', name: 'Sam Example', email: 'Sam@Example.com', phone: '+13125550123' };
 
 describe('M5.28 find by key and relation window', () => {
   it('finds a past client by either key and shows the relation as ended', async () => {
@@ -31,7 +31,7 @@ describe('M5.28 find by key and relation window', () => {
     const byEmail = (await h.invoke('contacts.show', { slug: 'studio', email: 'sam@example.com' })) as {
       contact: ShownContact;
     };
-    const byPhone = (await h.invoke('contacts.show', { slug: 'studio', phone: '+15555550123' })) as {
+    const byPhone = (await h.invoke('contacts.show', { slug: 'studio', phone: '+13125550123' })) as {
       contact: ShownContact;
     };
     expect(byPhone.contact).toEqual(byEmail.contact);
@@ -46,7 +46,7 @@ describe('M5.28 find by key and relation window', () => {
       },
     ]);
 
-    const found = (await h.invoke('contacts.find', { slug: 'studio', phone: '+15555550123' })) as {
+    const found = (await h.invoke('contacts.find', { slug: 'studio', phone: '+13125550123' })) as {
       contacts: ShownContact[];
     };
     expect(found.contacts.map((contact) => contact.name)).toEqual(['Sam Example']);
@@ -69,7 +69,7 @@ describe('M5.28 find by key and relation window', () => {
     await h.invoke('contacts.add', { slug: 'studio', kind: 'organization', name: 'Example Co', domain: 'example.com' });
     const linked = (await h.invoke('contacts.link', {
       slug: 'studio',
-      phone: '+15555550123',
+      phone: '+13125550123',
       rel: 'works_at',
       org_domain: 'example.com',
     })) as { contact: ShownContact };
