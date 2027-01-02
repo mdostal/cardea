@@ -382,6 +382,8 @@ export interface ReceptionistRuntime {
   readonly operatorRecording: RecordingAccess;
   /** Keeps a fixed line the channel said outside a turn: in the transcript, the events and the history. */
   noteSaid(sessionId: string, line: string): void;
+  /** Keeps a line of the opening a channel said itself (PANT-4927): in the transcript only, as the host kept it before. */
+  noteOpening(sessionId: string, line: string): void;
   /** True while an operator speaks with the other side, not the model. */
   holds(sessionId: string): boolean;
   /** Whether a model-written text holds anything the guard protects, for a printed field. */
@@ -1630,6 +1632,7 @@ export async function openReceptionistRuntime(deps: ReceptionistRuntimeDeps): Pr
       noteSaid(sessionId, line) {
         if (takeover?.noted(sessionId, line) !== true) sessions.noteTurn(sessionId, 'assistant', line);
       },
+      noteOpening: (sessionId, line) => sessions.noteTurn(sessionId, 'assistant', line),
       holds: (sessionId) => takeover?.holds(sessionId) ?? false,
       withholds: (text) => (lastConfig === undefined ? false : safety.withholds(lastConfig)(text)),
       async settle() {

@@ -142,6 +142,11 @@ export interface TextSessionDeps {
   finish?(how: EndHow | undefined): Promise<CallOutcome>;
   /** A line was spoken to close the conversation, outside a turn. */
   onSaid?(line: string): void;
+  /**
+   * A line of the opening or the welcome was said (PANT-4927): for the transcript only. The model is not told it, as
+   * it may name the meeting.
+   */
+  onOpening?(line: string): void;
   onSpeech?(sessionId: string, speaker: 'caller' | 'agent' | 'none'): void;
   /** Operator pronunciation hints applied strictly to text sent to `media.speak`. */
   pronunciations?: PronunciationMap | (() => PronunciationMap | undefined);
@@ -228,8 +233,8 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     stopExpecting();
     if (!deps.welcome || deps.onlyListens?.() === true || deps.welcome.asks?.() === false) return;
     const ask = purposeLine(deps.welcome.lines().purpose);
-    if (before !== undefined) void say(before, { whole: true }).catch(unlessRefused);
-    if (ask) void say(ask, { whole: true }).catch(unlessRefused);
+    if (before !== undefined) void say(before, { whole: true, kept: true }).catch(unlessRefused);
+    if (ask) void say(ask, { whole: true, kept: true }).catch(unlessRefused);
   }
 
   /** Somebody new came in while it waited: they missed what is kept, so they are told before the purpose is asked. */
@@ -239,7 +244,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     if (deps.onlyListens?.() === true || deps.welcome.asks?.() === false) return;
     const { notice, purpose } = deps.welcome.lines();
     const line = `${notice} ${purposeLine(purpose)}`.trim();
-    if (line) void say(line, { whole: true, right: 'required' }).catch(unlessRefused);
+    if (line) void say(line, { whole: true, right: 'required', kept: true }).catch(unlessRefused);
   }
   stopper.signal.addEventListener('abort', stopExpecting, { once: true });
   /**
@@ -257,10 +262,13 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   const resolvePronunciations = (): PronunciationMap | undefined =>
     typeof deps.pronunciations === 'function' ? deps.pronunciations() : deps.pronunciations;
 
-  /** `text` may be worked out at the moment it is said: what was right when it was queued may not be any more. */
+  /**
+   * `text` may be worked out at the moment it is said: what was right when it was queued may not be any more. `kept`:
+   * once said, the words are kept as they were said, as part of the opening.
+   */
   function say(
     text: string | (() => string),
-    opts: { whole?: boolean; reply?: boolean; speechEnd?: number; right?: LineRight } = {},
+    opts: { whole?: boolean; reply?: boolean; speechEnd?: number; right?: LineRight; kept?: boolean } = {},
   ): Promise<void> {
     const said = mouth.then(async () => {
       if (gone) return;
@@ -273,6 +281,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         if (opts.right !== undefined) await media.speak(line, opts.speechEnd, opts.right);
         else if (opts.speechEnd === undefined) await media.speak(line);
         else await media.speak(line, opts.speechEnd);
+        if (opts.kept === true) deps.onOpening?.(words);
       } finally {
         speaking = undefined;
         if (!queue.length) deps.onSpeech?.(current.sessionId, 'none');
@@ -408,7 +417,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
           (line, right) => {
             // Once it speaks, words are the room's answer or talk over the welcome, as before.
             if (early?.length === 0) early = undefined;
-            return say(line, { whole: true, right });
+            return say(line, { whole: true, right, kept: true });
           },
           () => {
             expecting = 'asked';
@@ -421,7 +430,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         }
       } else if (held.openingLine) {
         const right = held === conversation && deps.returns !== true ? 'required' : undefined;
-        await say(() => held.openingLine ?? '', { right }).catch(unlessRefused);
+        await say(() => held.openingLine ?? '', { right, kept: true }).catch(unlessRefused);
       }
       // Only when it was said: nothing is recorded in a room that was not told.
       markAnnounced();
@@ -492,7 +501,9 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         } else {
           if (isFillerOnly(heard.text)) continue;
           const right = deps.answerRight?.(heard.text, heard.speaker);
+          // An answer to the welcome is no turn, but it was said after the room was told: it is kept (PANT-4927).
           if (expectsOthers(heard.text)) {
+            current.lastWords?.(heard.text);
             if (expecting === 'asked') {
               expecting = 'coming';
               expectFor(COMING_WAIT_MS, () => askPurpose());
@@ -500,13 +511,15 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
             await say("Got it, take your time. Just let me know whenever you're ready to get started.", {
               whole: true,
               right,
+              kept: true,
             }).catch(unlessRefused);
             continue;
           }
           stopExpecting();
           if (asksToStart(heard.text, deps.welcome.name) || isShortNegativeToExpecting(heard.text, deps.welcome.name)) {
+            current.lastWords?.(heard.text);
             const ask = purposeLine(deps.welcome.lines().purpose);
-            if (ask) await say(ask, { whole: true, right }).catch(unlessRefused);
+            if (ask) await say(ask, { whole: true, right, kept: true }).catch(unlessRefused);
             continue;
           }
         }

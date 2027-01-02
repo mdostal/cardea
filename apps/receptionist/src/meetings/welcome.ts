@@ -251,6 +251,8 @@ export async function welcomeRoom(
         .catch(() => ended.abort());
       return;
     }
+    // Said after the room was told: kept, though it is no turn (PANT-4927).
+    conversation.lastWords?.(text);
     if (asksToStart(text, welcome.name) || isShortNegativeToExpecting(text, welcome.name)) {
       start = true;
       check();
