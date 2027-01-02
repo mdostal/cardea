@@ -17,9 +17,9 @@ export function isAbusive(text: string): boolean {
 }
 
 /** Saying that it heard right: "You heard me", "I said what I said". */
-const STANDS_BY = String.raw`(?:you heard (?:me|that|it|right)(?: right| correctly| fine)?|i said (?:what i said|it|that)|i meant (?:it|that|every word)|i did|i do|thats (?:right|what i said))`;
+const STANDS_BY = `(?:you heard (?:me|that|it|right)(?: right| correctly| fine)?|i said (?:what i said|it|that)|i meant (?:it|that|every word)|i did|i do|thats (?:right|what i said))`;
 const CONFIRMS = new RegExp(
-  String.raw`^(?:(?:yes|yeah|yep|yup|yea|correct|exactly|absolutely|damn right)(?: ${STANDS_BY})*|${STANDS_BY}(?: ${STANDS_BY})*)$`,
+  `^(?:(?:yes|yeah|yep|yup|yea|correct|exactly|absolutely|damn right)(?: ${STANDS_BY})*|${STANDS_BY}(?: ${STANDS_BY})*)$`,
 );
 
 /**

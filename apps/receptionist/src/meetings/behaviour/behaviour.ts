@@ -24,6 +24,7 @@ import {
   coverOpeningLine,
   coverWaitsLine,
 } from '../cover/step-in.js';
+import { confirmsAbuse, isAbusive } from './abuse.js';
 import {
   asksToDo,
   asksWhatItIs,
@@ -57,7 +58,6 @@ import {
   type Script,
   saysLanguage,
 } from './languages.js';
-import { confirmsAbuse, isAbusive } from './abuse.js';
 import { agreesToEnd, asksToEnd, asksToLeave } from './leave-phrase.js';
 import {
   helloOf,
