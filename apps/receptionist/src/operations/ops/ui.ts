@@ -3,7 +3,7 @@
 // request. `cardea ui pair` is not an operation: it prints a pairing code, so it is terminal only
 // (operations/interactive/ui-pair.ts, listed in operations/exclusions.ts).
 import { z } from 'zod';
-import { createLocalSecretBackend } from '../../adapters/secrets-local.js';
+import { openSecretBackend } from '../../adapters/secret-backend.js';
 import { recordOperationAudit } from '../../control/audit.js';
 import { listUiSessions, revokeUiSession, setUiSessionPush, UI_SCOPES } from '../../home/token.js';
 import { withdrawApprovedBy } from '../../panel/passes.js';
@@ -167,7 +167,7 @@ export const uiPushKeyOperation: Operation<typeof keyInput, typeof keyOutput> = 
   scopes: ['write'],
   mutates: true,
   async handler(ctx) {
-    const { keys } = await ensureVapidKeys(createLocalSecretBackend({ home: ctx.home, env: {} }));
+    const { keys } = await ensureVapidKeys(openSecretBackend({ home: ctx.home, env: {} }));
     return { public_key: keys.publicKey };
   },
 };

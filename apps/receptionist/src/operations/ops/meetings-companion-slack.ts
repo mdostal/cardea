@@ -15,7 +15,7 @@
 //   notes go, so `write` may do it, after its confirmation.
 import type { SecretBackend } from '@cardea/conversation';
 import { z } from 'zod';
-import { createLocalSecretBackend } from '../../adapters/secrets-local.js';
+import { openSecretBackend } from '../../adapters/secret-backend.js';
 import {
   clearNoteDestination,
   destinationRefusal,
@@ -34,7 +34,7 @@ import { byName } from './plain-words.js';
 export const NOTE_CODE_FIELD = 'CODE';
 
 function destinationDeps(ctx: OperationContext): NoteDestinationDeps {
-  const secrets: SecretBackend = createLocalSecretBackend({ home: ctx.home, env: {} });
+  const secrets: SecretBackend = openSecretBackend({ home: ctx.home, env: {} });
   const slack = ctx.services.noteSlack;
   return {
     secrets,

@@ -17,7 +17,7 @@ import {
   secretKey,
 } from '@cardea/conversation';
 import { z } from 'zod';
-import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import { openSecretBackend } from '../adapters/secret-backend.js';
 import { recommendedAdapter } from '../adapters/stack.js';
 import type { HomePath } from '../home/resolve.js';
 import { openSystemStore } from '../store/system-store.js';
@@ -65,7 +65,7 @@ async function keyHeld(backend: SecretBackend, adapter: AdapterDescriptor<string
 /** The model the install uses: the one chosen, else the first whose key is held install-wide. */
 export async function installModel(home: HomePath, registry: Registry, env: Env): Promise<InstallModel | undefined> {
   if (!hasRegistry(home)) return undefined;
-  const backend = createLocalSecretBackend({ home, env });
+  const backend = openSecretBackend({ home, env });
   const store = await openSystemStore(home);
   let chosen: InstallModel | undefined;
   try {
@@ -102,7 +102,7 @@ export async function openInstallModel(
       scopeId: INSTALL_SCOPE,
       adapterId: adapter.id,
       specs: adapter.secrets,
-      backend: createLocalSecretBackend({ home, env }),
+      backend: openSecretBackend({ home, env }),
     }),
   });
   return (await adapter.create(scope, adapter.settingsSchema.parse(choice.settings))) as LlmAdapter;

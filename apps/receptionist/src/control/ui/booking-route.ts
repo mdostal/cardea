@@ -16,7 +16,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { BOOKING_CALCOM_ID } from '../../adapters/booking/calcom/settings.js';
 import { BOOKING_CALENDLY_ID } from '../../adapters/booking/calendly/settings.js';
-import { createLocalSecretBackend } from '../../adapters/secrets-local.js';
+import { openSecretBackend } from '../../adapters/secret-backend.js';
 import { BOOKING_CAPABILITY } from '../../capabilities.js';
 import { type BookingAdapter, BookingError, type BookingEventType } from '../../contracts/booking.js';
 import type { HomePath } from '../../home/resolve.js';
@@ -169,7 +169,7 @@ export function registerBookingRoute(app: FastifyInstance, deps: BookingRouteDep
   }
 
   const keyOf = (slug: Slug, provider: Provider) =>
-    createLocalSecretBackend({ home, env: {} }).read(secretKey(slug, provider.adapter, secretNameOf(provider)));
+    openSecretBackend({ home, env: {} }).read(secretKey(slug, provider.adapter, secretNameOf(provider)));
 
   /** What the page starts from: what is connected, the accounts to choose from, and the ones in use already. */
   async function view(slug: Slug, reach: readonly string[]) {

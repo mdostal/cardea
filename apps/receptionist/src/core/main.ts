@@ -46,7 +46,7 @@ import { NUMBERS_TWILIO_ID, TWILIO_SECRET_NAMES } from '../adapters/numbers/twil
 import { plivoAgentDescriptor } from '../adapters/phone-agent/plivo/descriptor.js';
 import { type PhoneAgentWire, retellDescriptor } from '../adapters/phone-agent/retell/descriptor.js';
 import { roomSoundClips } from '../adapters/room-sound/clips.js';
-import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import { openSecretBackend } from '../adapters/secret-backend.js';
 import { googleListening, googleStt, THINKING_PAUSE_MS } from '../adapters/stt/google.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
@@ -1324,7 +1324,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
         });
   // Web push to the operator's subscribed browsers (s12-push): pending approvals, handovers, bookings
   // and taken messages, each as `{kind, id}` only.
-  const secretsBackend = createLocalSecretBackend({ home, env });
+  const secretsBackend = openSecretBackend({ home, env });
   const push = startPushService({
     home,
     bus,

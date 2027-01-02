@@ -29,7 +29,8 @@ import { CALENDAR_ICS_FEED_ID, ICS_FEED_SECRET_NAME, parseFeedUrl } from '../ada
 import { MEMORY_BUILTIN_ID } from '../adapters/memory/builtin/index.js';
 import { checkCircleback, circleback } from '../adapters/notes-source/circleback.js';
 import { plannedCapabilities, plannedFor } from '../adapters/planned.js';
-import { createLocalSecretBackend, SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
+import { openSecretBackend } from '../adapters/secret-backend.js';
+import { SECRETS_LOCAL_ID } from '../adapters/secrets-local.js';
 import { speechFindings } from '../adapters/voice-runtime/livekit/descriptor.js';
 import { LIVEKIT_RUNTIME_ID } from '../adapters/voice-runtime/livekit/runtime.js';
 import { NO_EVENT_TYPE, withDefaultEventType } from '../booking/event-type.js';
@@ -126,7 +127,7 @@ export interface HomeAccess {
 /** Opens nothing until it is needed; the registry and the receptionist files open on first use. */
 export function openHomeAccess(opts: { home: HomePath; env: Env; logger?: Logger }): HomeAccess {
   const { home, env, logger } = opts;
-  const backend: SecretBackend = createLocalSecretBackend({ home, env });
+  const backend: SecretBackend = openSecretBackend({ home, env });
   const pending = new Set<Promise<void>>();
   let registry: Promise<SystemStore> | undefined;
   let stores: Promise<ReceptionistStores> | undefined;
@@ -600,7 +601,7 @@ export async function secretHeld(
   env: Env,
   key: { slug: string; adapterId: string; name: string },
 ): Promise<boolean> {
-  const backend = createLocalSecretBackend({ home, env });
+  const backend = openSecretBackend({ home, env });
   if ((await backend.read(secretKey(key.slug, key.adapterId, key.name))) !== undefined) return true;
   return (await backend.read(secretKey(INSTALL_SCOPE, key.adapterId, key.name))) !== undefined;
 }

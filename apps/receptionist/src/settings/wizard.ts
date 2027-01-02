@@ -4,7 +4,7 @@ import { BOOKING_CAPABILITY } from '../capabilities.js';
 
 import type { Answers, Registry, Secret } from '@cardea/conversation';
 import { BOOKING_GOOGLE_MADE_CALENDAR, isSecondaryCalendarId } from '../adapters/booking/google/index.js';
-import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import { openSecretBackend } from '../adapters/secret-backend.js';
 import type { HomePath } from '../home/resolve.js';
 import type {
   AnswerRuleSettings,
@@ -148,7 +148,7 @@ async function applyCapabilityWizard(
 ): Promise<SettingsWizardResult> {
   const { home, faults } = ctx;
   const { capability } = scope;
-  const backend = createLocalSecretBackend({ home, env: {} });
+  const backend = openSecretBackend({ home, env: {} });
   let held: WizardApplyInput['held'];
   try {
     held = await heldForCopies(slug, capability, input.answers, (key) => backend.read(key));

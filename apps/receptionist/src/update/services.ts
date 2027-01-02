@@ -18,7 +18,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INSTALL_SCOPE, Secret, type SecretBackend, secretKey } from '@cardea/conversation';
-import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import { openSecretBackend } from '../adapters/secret-backend.js';
 import { DOOR_UNIT, doorUnitCli, doorUnitConfigFolder, doorUnitPort, readDoorUnitFile } from '../door/service.js';
 import { doorFolder } from '../door/store.js';
 import { askService } from '../home/ask-service.js';
@@ -317,7 +317,7 @@ export function createUpdateServices(deps: UpdateDeps): UpdateServices {
   const cli = deps.cli ?? defaultCli();
   const now = deps.now ?? Date.now;
   const inContainer = deps.inContainer ?? existsSync('/run/.containerenv');
-  const backend = (home: HomePath) => deps.secretBackend?.(home) ?? createLocalSecretBackend({ home, env });
+  const backend = (home: HomePath) => deps.secretBackend?.(home) ?? openSecretBackend({ home, env });
   const tokenKey = secretKey(INSTALL_SCOPE, UPDATE_TOKEN_ADAPTER, UPDATE_TOKEN_NAME);
 
   async function stored(home: HomePath): Promise<Record<string, string>> {

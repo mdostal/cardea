@@ -3,7 +3,7 @@
 // the receptionist's own scope, so the service and `cardea doctor` read them as if typed at the terminal.
 // A settings write, so it lives here; the browser route gets it handed in by `core/main.ts`.
 import { assertSecretValue, secretKey } from '@cardea/conversation';
-import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import { openSecretBackend } from '../adapters/secret-backend.js';
 import type { HomePath } from '../home/resolve.js';
 
 /** Writes every key, or none: a key the store refuses stops the run before anything is written. */
@@ -13,7 +13,7 @@ export async function saveAdapterKeys(
   adapterId: string,
   keys: ReadonlyMap<string, string>,
 ): Promise<void> {
-  const backend = createLocalSecretBackend({ home, env: {} });
+  const backend = openSecretBackend({ home, env: {} });
   const named = [...keys].map(([name, value]) => [secretKey(slug, adapterId, name), value] as const);
   for (const [, value] of named) assertSecretValue(value);
   for (const [key, value] of named) await backend.write(key, value);
