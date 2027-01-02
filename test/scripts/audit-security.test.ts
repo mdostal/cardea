@@ -21,7 +21,9 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const script = join(root, 'scripts', 'audit-security');
 const found = (name: string) => execFileSync('bash', ['-c', `command -v ${name}`], { encoding: 'utf8' }).trim();
 const bash = found('bash');
-const NEEDED = ['git', 'grep', 'dirname', 'tar', 'mktemp', 'rm', 'ls'].map((name) => [name, found(name)] as const);
+const NEEDED = ['bash', 'git', 'grep', 'dirname', 'tar', 'mktemp', 'rm', 'ls'].map(
+  (name) => [name, found(name)] as const,
+);
 
 type Tool = 'shellcheck' | 'hadolint' | 'gitleaks' | 'semgrep';
 const work = mkdtempSync(join(tmpdir(), 'cardea-audit-security-'));
