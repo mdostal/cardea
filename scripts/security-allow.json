@@ -24,7 +24,7 @@
     },
     {
       "path": "README.md",
-      "rules": ["pipe-to-shell", "secret-store-name"],
+      "rules": ["secret-store-name"],
       "reason": "The install line as the short form, below the download, read, run form. Tells the operator where a protected value is kept.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
