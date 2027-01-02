@@ -270,17 +270,20 @@ describe('scripts/lockfile-check.mjs', () => {
     expect(pin.resolved).toMatch(/^https:\/\/codeload\.github\.com\/mdostal\/dostal-tools\/tar\.gz\/[0-9a-f]{40}$/);
     pin.resolved = 'https://codeload.github.com/mdostal/dostal-tools/tar.gz/main';
     const other = Object.keys(changed.packages).find(
-      (path) => path.startsWith('node_modules/') && path !== 'node_modules/dostal-tools' && !changed.packages[path].link,
+      (path) =>
+        path.startsWith('node_modules/') && path !== 'node_modules/dostal-tools' && !changed.packages[path].link,
     ) as string;
-    changed.packages[other].resolved = 'https://codeload.github.com/mdostal/dostal-tools/tar.gz/' + 'a'.repeat(40);
+    changed.packages[other].resolved = `https://codeload.github.com/mdostal/dostal-tools/tar.gz/${'a'.repeat(40)}`;
     changed.packages['node_modules/x/node_modules/dostal-tools'] = {
-      resolved: 'https://codeload.github.com/mdostal/dostal-tools/tar.gz/' + 'b'.repeat(40),
+      resolved: `https://codeload.github.com/mdostal/dostal-tools/tar.gz/${'b'.repeat(40)}`,
       integrity: pin.integrity,
     };
     const problems = lockfileProblems(changed);
     expect(problems).toContain('node_modules/dostal-tools: resolves outside https://registry.npmjs.org/');
     expect(problems).toContain(`${other}: resolves outside https://registry.npmjs.org/`);
-    expect(problems).toContain('node_modules/x/node_modules/dostal-tools: resolves outside https://registry.npmjs.org/');
+    expect(problems).toContain(
+      'node_modules/x/node_modules/dostal-tools: resolves outside https://registry.npmjs.org/',
+    );
   });
   it('refuses a reviewed name that no longer ships a script', () => {
     expect(lockfileProblems(lock(), { ...INSTALL_SCRIPTS, 'left-pad': 'gone' })).toContain(
