@@ -9,7 +9,7 @@ Everything here was read in the code and docs at `dev` 97f83c815. Nothing was ru
 
 ## The ten lenses
 
-Four reviewers read the draft independently, two lenses each. The last two lenses were worked in the study itself (`docs/research/layered-memory-cba.md`, sections 3 and 7), so they are not an independent review.
+Four reviewers read the draft independently, two lenses each. The last two lenses were worked in the study itself (`docs/research/layered-memory-cba.md`, sections 4 and 7), so they are not an independent review.
 
 | Lens | Who | IDs |
 |---|---|---|
@@ -21,7 +21,7 @@ Four reviewers read the draft independently, two lenses each. The last two lense
 | 6. Privacy and personal data | reviewer 3 | V1 to V3 |
 | 7. Operator and product | reviewer 4 | U1 to U5 |
 | 8. Cost and FinOps | reviewer 4 | F1 to F3 |
-| 9. Market and build or buy | the study, section 3 | M1 |
+| 9. Market and build or buy | the study, section 4 | M1 |
 | 10. Delivery and slicing | the study, section 7, after the reviews | L1 |
 
 ## Summary
@@ -64,7 +64,7 @@ From most to least serious. Ranks 1 to 12 are serious, 13 to 30 medium, 31 to 39
 | 32 | F2 | The cost display uses a fixed job price and misreads "8 jobs per call" | Study section 6: counts and costs corrected |
 | 33 | F3 | Caps per source but none in total; effort and stories missing | Design 7 step 5; study section 6; 17 stories |
 | 34 | P4 | Shape is right but not measured; guidance adds to the front's turn | Design 5.5: guidance capped at about 600 characters; s52-source-router and s52-walk measure ask to heard |
-| 35 | M1 | No memory product offers a per-call, per-layer wall; permission engines answer a bigger question than Cardea has | Study section 3; D273 |
+| 35 | M1 | No memory product offers a per-call, per-layer wall; permission engines answer a bigger question than Cardea has | Study section 4; D273 |
 | 36 | L1 | After the reviews the first estimate (12 to 20 days, 13 stories) is too low | Study section 6: 17 stories, 31 to 70 days, expected about 46 |
 | 37 | A-f | Factual: the wall is D120 (D121 is inside-step notes), five-word runs only; the paraphrase note is in `wall.ts`, not `guard.ts`; the judgement set is already filled | Design 2 corrected |
 | 38 | R-f | Factual: 4 questions, 8 notes, 3 open; a retry inside the deadline; recall has a 2 s wait; no rank fusion; knowledge is ordered by word overlap; the thinker also sees the front's parts | Design 2, 6, 7 corrected |

@@ -1,16 +1,16 @@
 # Layered memory and a grant for each call: costs and benefits
 
-Status: study for PANT-4928, 2027-01-01. It proposes decisions D268 to D273, and none of them is an operator decision yet. Nothing here is built. The design is `.pHive/epics/cardea-s52-layered-memory/docs/design-discussion.md`, and the review of the design by ten lenses is `grill-record.md` in the same folder. Facts about the market were read on 2027-01-01 from the sources listed at the end. A number from a vendor is the vendor's claim. Facts about Cardea were read in the code at `dev` 97f83c815.
+Status: study for PANT-4928, 2027-01-01, second version after the ten-lens review. It proposes decisions D268 to D273, and none of them is an operator decision yet. Nothing here is built. The design is `.pHive/epics/cardea-s52-layered-memory/docs/design-discussion.md`, and the review of the design by ten lenses is `grill-record.md` in the same folder. Facts about the market were read on 2027-01-01 from the sources listed at the end. A number from a vendor is the vendor's claim. Facts about Cardea were read in the code at `dev` 97f83c815.
 
 ## 1. The answer
 
 1. **Keep the wall in Cardea and make it per call.** Before the first word, code writes one grant for the call. It says which layers (L0 to L5) and tools are on, and whether each layer may be said, may only steer, or is closed. What is closed is never read. This adds one record and one reader rule to what Cardea already has. Levels (D58), the persona wall and the pair fixed before the first word (D108) stay as they are.
 2. **Do not buy a memory product to hold the wall.** None of the seven memory products looked at holds a wall per call and per layer. Two have no authorization at all in what they ship (section 4). A product can be a store behind an adapter, reached only with the levels the grant opens.
-3. **Keep L5 away from the voice model.** Only the deep thinker reads it, and only facts the grant lets be said come back. This is the only wall that also stops paraphrase, because the guard after writing catches quotes and not other words (`packages/conversation/src/safety/guard.ts` says so).
-4. **The router is code, the thinker writes.** Exact lookups come before meaning search. Search runs inside one person, one call or the open levels, never over everything. The thinker asks up to 6 sources at once (10 at most), each with its own deadline.
-5. **Build it in slices**, in the order of section 7. The first three slices give the grant, the layer names and the wall for L5 with no new connector. They are worth having even if nothing else is built.
+3. **Split L5 in two.** The caller's own records (the `role` level and account records) keep today's path to the voice model for a vouched or unlocked caller (D94), because the call centre depends on it. Everything else in L5 (the `receptionist` and `private` levels) is read only by a pass of the thinker that sees no text from outside, and comes back only as a move from a fixed list or a value code drops into a fixed sentence. This is the only wall that also stops paraphrase, because the companion wall (D120) catches five-word runs and not other words (`packages/conversation/src/safety/wall.ts` says so).
+4. **The router is code, the thinker writes.** The person comes from the grant, never from what the caller says. Local sources are all asked at once; network connectors only on triggers. Exact and meaning search run side by side, exact hits ranked first. Each source has its own deadline and its own room. The model names the pieces each claim rests on, and code works out the claim's layer.
+5. **Build it in slices**, in the order of section 7. The first five stories give the grant, the layer names, the narrowing, the widening and inside L5 behind the thinker, with no new connector. They are worth having even if nothing else is built.
 
-What it costs: about 12 to 20 working days over 13 stories (section 6). A call with the deep thinker asking several sources costs about the same as today's layered call, 4 to 6 cents. A `gather` answer comes in about 3.5 to 4.5 s after the question, behind a holding line, against about 2.4 s for today's thinker job. First audio and barge-in do not change.
+What it costs: about 31 to 70 working days over 17 stories, expected about 46 (section 6). A layered call costs about 5 cents expected, against 4.2 today, and up to 14 cents in the worst case. A `gather` answer has an 8 s deadline and reaches the caller on their next turn, after they answer the holding line, as today's thinker does. First audio and barge-in do not change.
 
 ## 2. What was asked
 
@@ -39,9 +39,9 @@ Read in the code on 2027-01-01. The detail is in the design, section 2.
 | L2 | `public` level | Nothing |
 | L3 | Booking brief, research findings, agenda | A label that ties them to one call. Intake answers. GigRadar check inside a call (the branch checks outgoing messages only). |
 | L4 | Card, recall, graph | Rolodex cannot be read. The relationship has no "steer only" handling. |
-| L5 | `receptionist` and `private` levels, account records | Judgement entries reach the voice model. Only the guard's quote check stands behind them. |
+| L5 | `role` level (the contact's own records), `receptionist` and `private` levels, account records | Account records and judgement entries reach the voice model. Only the companion wall's five-word check stands behind them. |
 | Tools | One adapter per role, `none` is off | No per-call switch |
-| Deep thinker, ten sources | Thinker with two sources, no tools, 20 s timeout, 8 jobs per call (D134) | No connector, no deadline per source, no label per fact, no check on what it says |
+| Deep thinker, ten sources | Thinker with two sources, no tools: 4 questions, 8 note jobs, 3 open at once, a 20 s deadline with a retry inside it (D134) | No connector, no deadline per source, no label per fact, no check on what it says |
 
 ## 4. The market
 
@@ -66,7 +66,7 @@ What this shows: in every product the wall is a namespace, bank or dataset, fixe
 - **Qdrant** has a required tenant filter since 1.21. Its keys are per collection, not per row.
 - **pgvector** with Postgres row security is deny by default, but owners and superusers skip it. It is not for a standalone install.
 
-Cardea uses FTS5 and embeddings with RRF today. sqlite-vec with the level as partition key is the smallest step if the vectors need a real index. The study said which search is used matters little (D53), so nothing here needs to change first.
+Cardea uses FTS5 and embeddings today, with word hits listed first and vector hits after, not rank fusion. sqlite-vec with the level as partition key is the smallest step if the vectors need a real index. The study said which search is used matters little (D53), so nothing here needs to change first.
 
 ### 4.3 Permission engines
 
@@ -82,7 +82,7 @@ They answer "may X do Y to Z" well, for many users and relations. Cardea's quest
 
 ## 5. Options weighed
 
-Scores are 1 (poor) to 5 (good), and the weights sum to 100. They come from the ten lenses in `grill-record.md`.
+Scores are 1 (poor) to 5 (good), and the weights sum to 100. They come from the ten lenses in `grill-record.md`. They were set on the first draft. The reviews lowered C's cost score in practice (effort rose from about 16 to about 46 days) and raised its wall score (the inside pass); the net does not move C below 4, and no other option comes near it.
 
 | Criterion | Weight | A. Leave as is | B. Layers as names only | C. Grant per call in Cardea (chosen) | D. Grant in an engine (OpenFGA or Cedar) | E. Wall held by a memory product |
 |---|---|---|---|---|---|---|
@@ -105,91 +105,99 @@ Scores are 1 (poor) to 5 (good), and the weights sum to 100. They come from the 
 
 ### 6.1 Money per call
 
-Known: a thinker job on `gemini-4-helium` cost $0.0067, on `gemini-4-carbon` $0.0167, and Cardea counts 8 jobs per call (`apps/receptionist/src/adapters/llm/deep.ts`). A layered talk cost $0.042 against $0.007 quick only (`docs/research/layered-talk.md`).
+Known: a thinker job on `gemini-4-helium` cost $0.0067, on `gemini-4-carbon` $0.0167, and the cost display counts 8 jobs a call (`apps/receptionist/src/adapters/llm/deep.ts`). A layered talk cost $0.042 against $0.007 quick only (`docs/research/layered-talk.md`).
 
-Assumption: a `gather` job reads at most 6 sources, 5 pieces of 600 characters each, capped at the thinker's 24,000 characters. That is about 6,000 tokens in and 600 tokens of notes out, against up to 16,000 characters of knowledge plus recall today. Assumption: connectors are local or on the operator's own machines, so they cost nothing per call.
+Assumption: a fan-out job reads at most 20,000 characters (design, section 7 step 5), about 5,000 tokens in, and writes up to 4 claims; the inside pass reads only inside L5 and writes a move. Assumption: connectors are local or on the operator's own machines, so they cost nothing per call. These are estimates worked out from the figures above, not measurements; s52-walk records the real cost.
 
 | | Low | Expected | High |
 |---|---|---|---|
-| One `gather` job (helium) | $0.007 | $0.009 | $0.012 |
-| Gather jobs per call | 1 | 2 | 4 |
-| Change to a layered call | +$0.000 (replaces an `answer`) | +$0.005 | +$0.030 |
-| Layered call | $0.042 | $0.047 | $0.072 |
+| Change to a layered call (helium) | +$0.000 (fan-out replaces today's reads) | +$0.008 | +$0.10 (every note with the inside pass, late jobs paid) |
+| Layered call (helium) | $0.042 | about $0.050 | about $0.14 |
+| Layered call with `gemini-4-carbon` as thinker | — | about $0.11 | — |
 
-For the same model, the share check and the router are code and cost nothing. The optional second model check (design, section 7) would add about $0.001 to $0.003 per note. It is left out until the leak suite asks for it.
+The share check and the router are code and cost nothing. The optional second model check (design, section 7) would add about $0.004 a note and 0.3 to 0.6 s; it is left out until the leak suite asks for it. A connector run on its own host costs $0 to $20 a month. At 300 calls a month the expected extra is about $2.50.
 
 ### 6.2 Time
 
-| | Today | With `gather` |
+| | Today | With the fan-out |
 |---|---|---|
 | First audio | 1.8 s median, 2.3 s p90 (layered study) | same; the grant is written before the call |
-| Thinker answer after the question | 2.4 s median (helium) | 3.5 s to 4.5 s: source deadline 1.5 s local (3 s over the network) plus the model |
+| Thinker answer | 2.4 s median job (helium), reaching the caller on their next turn | job deadline 8 s, at least 5 s for the model; sources 1.2 s local and 2 s over the network inside it; still reaching the caller on their next turn, 3 to 8 s after the holding line |
+| Notes (`prepare`) | 20 s deadline | same |
 | Writing the grant | — | under 10 ms: settings and a few SQL reads, once per call |
-| Share check | — | under 5 ms per note: string matching |
+| Share check | — | under 5 ms per note: string and set matching |
 
-The `gather` wait is behind a holding line, like today's thinker. Exact lookups that are local (card, levels, account records) answer in milliseconds. It is the network connectors that set the deadline.
+Jobs start when the caller's turn is final, beside the front's own model call, instead of after the front's reply leaves (1.2 to 1.5 s earlier than today). Sources that do not depend on the question are fetched before the first word. What to measure is the time from the ask to the caller hearing the answer, not the job's own time (s52-source-router, s52-walk).
 
 ### 6.3 People's time
 
-Rough working days for one agent who knows the code, not counting review:
+Rough working days for one agent who knows the code, not counting review. The FinOps lens put the expected total at about 46.
 
-| Slice | Days |
+| Story | Days |
 |---|---|
-| Grant record, made before the first word, in the live view | 2 to 3 |
-| Layer names over levels, templates | 1 to 2 |
-| Per-call narrowing by line, invitation and desk rule | 1 to 2 |
-| L5 away from the front, with the share check | 2 to 3 |
-| Tools per call (calendar, booking) | 1 |
-| Router and `gather` job | 2 to 3 |
-| Labels per fact, in notes | 1 |
-| L3 call brief with a call label | 1 to 2 |
-| Rolodex read for L4 | 1 to 2 |
-| Sosia and GigRadar as sources (after their branches merge) | 1 to 2 |
-| Mnemosyne levels named after D58 | 0.5 to 1 |
-| Leak suite per layer | 2 to 3 |
-| Walk | 1 |
-| **Total** | **about 12 to 20** |
+| s52-call-grant | 2 to 4 |
+| s52-layer-names | 2 to 4 |
+| s52-grant-narrows | 1.5 to 4 |
+| s52-grant-widen | 1.5 to 4 |
+| s52-l5-behind-thinker | 3 to 6 |
+| s52-tools-per-call | 1 to 2 |
+| s52-leak-suite | 3 to 6 |
+| s52-fact-labels | 3 to 6 |
+| s52-inside-pass | 3 to 6 |
+| s52-source-router | 3 to 6 |
+| s52-call-brief | 1 to 3 |
+| s52-relationship-read | 2 to 4 |
+| s52-twin-and-check-sources | 2 to 4 |
+| s52-mnemosyne-levels | 0.5 to 3 |
+| s52-erase-and-export | 0.5 to 3 |
+| s52-etiquette-on-calls | 1 to 3 |
+| s52-walk | 1 to 2 |
+| **Total** | **about 31 to 70, expected about 46** |
 
 ## 7. The slices
 
-The epic is `.pHive/epics/cardea-s52-layered-memory/`. The order keeps the wall first and the connectors last:
+The epic is `.pHive/epics/cardea-s52-layered-memory/`, in four tracks: W (the wall), T (the thinker), S (sources) and P (people and manners). The critical path is call-grant → layer-names → l5-behind-thinker → fact-labels → inside-pass → source-router → walk.
 
-1. `s52-call-grant`: the grant is written and kept before the first word.
-2. `s52-layer-names`: layers over levels, and templates per role.
-3. `s52-grant-narrows`: line, invitation and desk rule narrow the grant; a third party closes it.
-4. `s52-l5-behind-thinker`: L5 is never in the front's context.
-5. `s52-tools-per-call`: calendar and booking are grant fields.
-6. `s52-leak-suite`: runs from slice 4 on and grows with each slice.
-7. `s52-fact-labels`: each sentence of a note names its layer, and the share check keeps what may be said.
-8. `s52-source-router`: the router and the `gather` job.
-9. `s52-call-brief`: L3 is tied to one call.
-10. `s52-relationship-read`: L4 from Rolodex, steer only.
-11. `s52-twin-and-check-sources`: Sosia and GigRadar, after PANT-3845 and PANT-4920.
-12. `s52-mnemosyne-levels`: the key's levels are D58 level ids.
-13. `s52-walk`: calls walked on each template, with a grant change in each.
+1. `s52-call-grant`: one grant, written before the first word and kept on the call row.
+2. `s52-layer-names`: layers over levels, a table per template, an upgrade that changes nothing.
+3. `s52-grant-narrows`: assurance and joiners narrow the grant; a joiner who is not vouched collapses it.
+4. `s52-grant-widen`: the operator widens one call with a confirmed press.
+5. `s52-l5-behind-thinker`: inside L5 never in the front's context; own records keep their path.
+6. `s52-tools-per-call`: calendar and booking switched per call.
+7. `s52-leak-suite`: per layer, grant, path and template; grows with each story.
+8. `s52-fact-labels`: pieces keep their layer; code works out each claim's layer.
+9. `s52-inside-pass`: inside L5 read by a pass of its own, back as a move or a fixed sentence.
+10. `s52-source-router`: the fan-out stage for answers and notes, with a deadline and room per source.
+11. `s52-call-brief`: what belongs to this call, fetched before the first word.
+12. `s52-relationship-read`: L4 steers only from lines the operator wrote.
+13. `s52-twin-and-check-sources`: Sosia and GigRadar, after PANT-3845 and PANT-4920.
+14. `s52-mnemosyne-levels`: a wrapper that asks for the grant's levels and checks each item.
+15. `s52-erase-and-export`: forget and export reach the grant logs and every read connector.
+16. `s52-etiquette-on-calls`: abuse without mistaking an accent, and the inside-call breather, on phone calls (after PANT-4925).
+17. `s52-walk`: every template walked with a grant changed, and the layered talk measured again.
 
 ## 8. Risks
 
 | Risk | What is done about it |
 |---|---|
-| Paraphrase of L5 by the thinker under another label | Only the thinker reads L5. The five-word, number, name and date check runs against L5 pieces. The leak suite measures what remains. D271 says the risk is lowered, not removed. |
-| A caller talks their way to more access | The grant is fixed before the first word and widened only by a signed-in operator's press or the passphrase unlock. Caller words are data (D38). |
+| Paraphrase of L5 by the thinker under another label | Inside L5 is read only by a pass that sees nothing from outside and returns a move or a value code places. Claims from the outside pass take the strictest layer of the pieces they cite or match, and a value check drops any L5 value with no minimum length. The leak suite measures what remains. D271 says the risk is lowered, not removed. |
+| A caller talks their way to more access | The grant is fixed before the first word and widened only by a signed-in operator's confirmed press with a fresh sign-in, or the passphrase unlock. The person and the keys come from the grant. Caller words are data (D38). |
 | Prompt injection from a page, form, invitation or connector | All are data with an origin. The router is code and the thinker has no tools. A web page is fetched before the call, never during it. |
 | Saying "I can't tell you that" confirms there is something | The shipped rule answers the same way whether a thing is closed or does not exist: "I don't have that here; I can take a message." The leak suite tests both. |
-| Slower answers with more sources | Deadlines per source, late sources left out, at most one `gather` at a time, holding line |
+| Slower answers with more sources | Deadlines and room per source, late sources left out and named, at most one `gather` at a time, holding line, answer on the next turn |
 | A second source of rights | No engine now (D, rejected). The grant is computed from D58 settings, never stored as rights. |
 | Mnemosyne holds a wider key than the call | Cardea asks only for the grant's levels and drops the rest. A per-call key is a question for Mnemosyne, not a dependency. |
-| The L4 judgement is personal data | Steer only. Kept in the install and forgotten with the person. Shown in exports. |
+| The L4 judgement is personal data | Steer only, from operator-written lines, fixed relation values and a capped note, special categories refused. Forgotten with the person and shown in exports. |
 
 ## 9. Proposed decisions
 
 D268 to D273 in `docs/deep-dive/02-decisions-and-open-questions.md`, all PROPOSED:
 
-- **D268:** a grant per call, fixed before the first word.
-- **D269:** layers are names over D58 levels.
+- **D268:** a grant per call, fixed before the first word, that only narrows and widens only by a confirmed press.
+- **D269:** layers are names over D58 levels; L4 has no level; L5 is split into own and inside.
 - **D270:** say, steer, closed.
-- **D271:** L5 only through the thinker, and the risk that remains.
-- **D272:** a router in code, exact first.
+- **D271:** inside L5 only through an isolated thinker pass, and the risk that remains.
+- **D272:** a router in code, local sources in parallel, exact ranked first, the person from the grant.
 - **D273:** no permission engine and no memory product as the wall.
 
 ## Sources
