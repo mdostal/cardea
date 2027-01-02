@@ -1,6 +1,6 @@
 // Where an update is applied (PANT-3318): an installed Cardea laid out as `<base>/app` (the code that
 // runs) beside `<base>/app.new` (the next version, built before anything stops) and `<base>/app.old`
-// (the version before, kept until the next update). scripts/install and `cardea where move` both lay
+// (the version before, kept until the next update). The installer and `cardea where move` both lay
 // an install out this way. Every step is one sh script on a HostShell: this machine, or the server of
 // a move over SSH, so the same steps serve both. The steps never print a secret: none reaches them.
 //
