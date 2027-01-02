@@ -90,7 +90,9 @@ export async function imapServer() {
       }
       if (name === 'UID SEARCH') {
         if (state.silent) return;
-        const asked = [...args.matchAll(/\b(?:HEADER "?)?(FROM|TO|CC|BCC|IN-REPLY-TO)"? "?([^\s"()]+)/gi)];
+        const asked = [
+          ...args.matchAll(/\b(?:HEADER "?)?(FROM|TO|CC|BCC|IN-REPLY-TO|MESSAGE-ID|REFERENCES)"? "?([^\s"()]+)/gi),
+        ];
         const hits = box.filter(({ raw }) =>
           asked.some(([, field, value = '']) =>
             new RegExp(`^${field}:(.*)$`, 'im').exec(raw.split('\r\n\r\n')[0] ?? '')?.[1]?.includes(value),
@@ -112,20 +114,30 @@ export async function imapServer() {
             say(`* ${index + 1} FETCH (UID ${mail.uid} FLAGS () INTERNALDATE "${mail.at}")`);
             continue;
           }
-          const text = partial
-            ? mail.raw.slice(0, Number(partial[1]))
-            : `${head
+          const heads = names
+            ? `${head
                 .split('\r\n')
                 .filter((one) =>
                   names
-                    ?.toLowerCase()
+                    .toLowerCase()
                     .split(' ')
                     .includes(one.split(':')[0]?.toLowerCase() ?? ''),
                 )
-                .join('\r\n')}\r\n\r\n`;
-          const what = partial ? 'BODY[]<0>' : `BODY[HEADER.FIELDS (${names})]`;
+                .join('\r\n')}\r\n\r\n`
+            : undefined;
+          // Both parts when both are asked for, as a mailbox search does.
+          const items = [
+            ...(heads === undefined || (partial && state.bare.includes(mail.uid))
+              ? []
+              : [`BODY[HEADER.FIELDS (${names})] {${Buffer.byteLength(heads)}}\r\n${heads}`]),
+            ...(partial
+              ? [
+                  `BODY[]<0> {${Buffer.byteLength(mail.raw.slice(0, Number(partial[1])))}}\r\n${mail.raw.slice(0, Number(partial[1]))}`,
+                ]
+              : []),
+          ];
           say(
-            `* ${index + 1} FETCH (UID ${mail.uid} FLAGS (${mail.flags ?? ''}) INTERNALDATE "${mail.at}" ${what} {${Buffer.byteLength(text)}}\r\n${text})`,
+            `* ${index + 1} FETCH (UID ${mail.uid} FLAGS (${mail.flags ?? ''}) INTERNALDATE "${mail.at}" ${items.join(' ')})`,
           );
         }
       }

@@ -349,6 +349,15 @@ The text channels of a receptionist ([channels.md](channels.md)). All four are o
 
 A change made with an exact `confirm` over the API or MCP is recorded as typed (`ChangeBy.typedConfirmation`): it lets a narrowing or a disconnect through and is never accepted for a widening, which needs a person at a terminal.
 
+### Mailbox search
+
+Searching a receptionist's connected Gmail or IMAP mailbox, old mail included ([channels.md](channels.md#searching-the-mailbox), PANT-5010). Both are on the CLI, the operator API and MCP; neither is excluded. Both are read only and need `read_sensitive`. The running service holds the mail connections, so the CLI and stdio MCP send them to it; without a running service they refuse. Each writes an `operation_executed` audit row with the surface, client and token, never the query or any mail text.
+
+| Operation | CLI | Class and scopes | Over the API and MCP |
+| --- | --- | --- | --- |
+| `mail.search` | `cardea mail search <slug> [--words <text>] [--from <sender>] [--after <YYYY-MM-DD>] [--before <YYYY-MM-DD>] [--limit <n>] [--page <next>] [--connection <id>]` | read; `read_sensitive` | Up to 50 rows, newest first: `id`, `thread`, `date`, and `from`, `subject` and `preview` in `untrusted`; `next` for the following page. With more than one mail connection, `connection` names one |
+| `mail.thread` | `cardea mail thread <slug> <thread> [--connection <id>]` | read; `read_sensitive` | The mails of one thread, oldest first (at most 50): `id`, `date`, and `from`, `to`, `subject` and the plain `text` (at most 4000 characters) in `untrusted` |
+
 ## Storage and off-site backups
 
 The install's backups ([restore-drill.md](restore-drill.md)). All three are on the CLI, the operator API and MCP; none is excluded.

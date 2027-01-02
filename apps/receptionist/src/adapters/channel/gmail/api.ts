@@ -2,6 +2,14 @@ import type { Scope } from '@cardea/conversation';
 import { z } from 'zod';
 import { CalendarReadError } from '../../../contracts/calendar.js';
 import { mailAddress, mailboxOf } from '../../../contracts/mail-address.js';
+import {
+  capText,
+  type MailQuery,
+  type MailRows,
+  MailTokenError,
+  THREAD_MAILS_MAX,
+  type ThreadMail,
+} from '../../../contracts/mail-finder.js';
 import type { Handing, SendPermit } from '../../../contracts/outgoing.js';
 import { NotSentError } from '../../../contracts/send-approvals.js';
 import type { FoundMail, MailFound } from '../../../outgoing/found-mail.js';
@@ -9,11 +17,14 @@ import { handOver } from '../../../outgoing/permit.js';
 import { GOOGLE_CLIENT_SECRET } from '../../calendar/google/settings.js';
 import { createAccessTokens, type GoogleLimits, parseAnswer } from '../../calendar/google/tokens.js';
 import { fetchIcsFeed } from '../../calendar/ics-feed/index.js';
+import { type MailPace, mailPace } from '../mail-pace.js';
+import { dayAfter, dayStart, rowLine } from '../mail-rows.js';
 import {
   addressee,
   between,
   compose,
   draft,
+  header,
   id,
   isReceived,
   type Mail,
@@ -21,8 +32,11 @@ import {
   type Message,
   message,
   outline,
+  type Part,
   passesBy,
+  plain,
   preview,
+  snippetText,
 } from './mail.js';
 import { GMAIL_GRANT, type MailSettings } from './settings.js';
 
@@ -53,6 +67,32 @@ export interface FoundDraft {
 }
 /** Refusals that say "not now" rather than "not this": the sign-in, a limit on how often it may be asked. */
 const NOT_NOW = [401, 403, 408, 429];
+/** Gmail's "too many requests": 429, or 403 with a rate limit as its reason. A search backs off and asks again. */
+const tooMany = (error: unknown): boolean =>
+  error instanceof MailRequestError && (error.reason === 'status 429' || error.reason === 'status 403');
+/** The headers a search row shows (PANT-5010). */
+const FIND_HEADERS = ['From', 'Subject'];
+/** A page token as Gmail gives them out. */
+const PAGE = /^[A-Za-z0-9_-]{1,500}$/;
+/** What may stand in a quoted search term: Gmail has no escape for a quote. */
+const quoted = (value: string): string => `"${value.replace(/["\\]/g, ' ').trim()}"`;
+
+/** The Gmail search for a query (PANT-5010): the days are UTC, as seconds, and chats and drafts are no mail. */
+export function gmailQuery(q: Omit<MailQuery, 'limit' | 'page'>): string {
+  const terms: string[] = [];
+  if (q.words?.trim()) terms.push(q.words.trim());
+  if (q.from?.trim()) terms.push(`from:${quoted(q.from)}`);
+  if (q.after) terms.push(`after:${dayStart(q.after).getTime() / 1000}`);
+  if (q.before) terms.push(`before:${dayAfter(q.before).getTime() / 1000}`);
+  terms.push('-in:chats', '-in:drafts');
+  return terms.join(' ');
+}
+
+/** When Gmail received a mail, or what its own Date header says when that is not given. */
+function dateOf(internalDate: string | undefined, p: Part): string {
+  const at = internalDate === undefined ? Date.parse(header(p, 'date')) : Number(internalDate);
+  return Number.isFinite(at) ? new Date(at).toISOString() : '';
+}
 
 /** Why a request failed, as a code only. */
 function failed(error: unknown, status: number | undefined): MailRequestError {
@@ -67,6 +107,7 @@ export function gmailApi(
   s: MailSettings & { client_id: string },
   signal: AbortSignal,
   limits: GoogleLimits = {},
+  pace: MailPace = mailPace(),
 ) {
   const tokens = createAccessTokens({
     clientId: s.client_id,
@@ -76,7 +117,7 @@ export function gmailApi(
   });
   // What writes: drafts.create, drafts.send for one draft the operator approved (PANT-2940), messages.send for one
   // Cardea kept itself, and drafts.delete for one of its own that nobody changed (s46-approve). Never follow a redirect with mailbox credentials.
-  async function request<T>(
+  async function ask<T>(
     path: string,
     schema: z.ZodType<T>,
     params: Record<string, string> | [string, string][] = {},
@@ -116,6 +157,24 @@ export function gmailApi(
       throw refused && body ? new NotSentError('Gmail refused the request') : failed(error, status);
     }
   }
+  /** What the live channel asks: at once, and searches wait while it is out. */
+  const request: typeof ask = (...args) => pace.live(() => ask(...args));
+  /** What a mailbox search asks (PANT-5010): one or two at a time, and only while the live channel is not asking. */
+  const slowly = <T>(
+    path: string,
+    schema: z.ZodType<T>,
+    params: Record<string, string> | [string, string][],
+    stop: AbortSignal,
+  ) => pace.slow(() => ask(path, schema, params, undefined, stop), stop, tooMany);
+  /** One mail of a thread as `open` gives it. */
+  const threadMail = (m: Message, text: string): ThreadMail => ({
+    id: m.id,
+    date: dateOf(m.internalDate, m.payload),
+    from: rowLine(header(m.payload, 'from')),
+    to: rowLine(header(m.payload, 'to')),
+    subject: rowLine(header(m.payload, 'subject')),
+    text: capText(text),
+  });
   return {
     async profile() {
       const p = await request('profile', z.object({ emailAddress: z.email(), historyId: id }));
@@ -230,6 +289,70 @@ export function gmailApi(
           return { mails, ...(odd !== undefined && (newest === undefined || odd >= newest) ? { unclear: odd } : {}) };
       }
       return { mails: [], unclear: 'many' };
+    },
+    /**
+     * Searches the whole mailbox, old mail included (PANT-5010): one page of rows, newest first, with Gmail's own
+     * preview. It asks for the list and then each mail's headers, one request after another at the search's pace.
+     */
+    async find(q: MailQuery, within: AbortSignal): Promise<MailRows> {
+      if (q.page !== undefined && !PAGE.test(q.page)) throw new MailTokenError();
+      const stop = AbortSignal.any([signal, within]);
+      const found = await slowly(
+        'messages',
+        list,
+        { q: gmailQuery(q), maxResults: String(q.limit), ...(q.page ? { pageToken: q.page } : {}) },
+        stop,
+      );
+      if (!found) throw new Error('Mailbox unavailable');
+      const mails = [];
+      for (const m of found.messages.slice(0, q.limit)) {
+        const one = await slowly(
+          'messages/' + m.id,
+          preview,
+          [['format', 'metadata'], ...FIND_HEADERS.map((name): [string, string] => ['metadataHeaders', name])],
+          stop,
+        );
+        // Deleted since the list: it is no longer there to find.
+        if (one === undefined) continue;
+        const p: Part = { mimeType: '', headers: one.payload.headers };
+        mails.push({
+          id: one.id,
+          thread: one.threadId,
+          date: dateOf(one.internalDate, p),
+          from: rowLine(header(p, 'from')),
+          subject: rowLine(header(p, 'subject')),
+          preview: snippetText(one.snippet),
+        });
+      }
+      return { mails, next: found.nextPageToken ?? null };
+    },
+    /**
+     * One thread a search found, oldest first, each mail with its plain text (PANT-5010). A thread too long for one
+     * answer is read mail by mail; a mail too long for one is given without its text.
+     */
+    async open(threadId: string, within: AbortSignal): Promise<readonly ThreadMail[]> {
+      const parsed = id.safeParse(threadId);
+      if (!parsed.success) throw new MailTokenError();
+      const path = 'threads/' + parsed.data;
+      const stop = AbortSignal.any([signal, within]);
+      try {
+        const whole = await slowly(path, z.object({ messages: z.array(message) }), { format: 'full' }, stop);
+        return (whole?.messages ?? []).slice(-THREAD_MAILS_MAX).map((m) => threadMail(m, plain(m.payload)));
+      } catch (error) {
+        if (!(error instanceof MailRequestError) || error.reason !== 'size_cap') throw error;
+      }
+      const all = await slowly(path, z.object({ messages: z.array(outline) }), { format: 'metadata' }, stop);
+      const mails: ThreadMail[] = [];
+      for (const m of (all?.messages ?? []).slice(-THREAD_MAILS_MAX)) {
+        try {
+          const full = await slowly('messages/' + m.id, message, { format: 'full' }, stop);
+          if (full !== undefined) mails.push(threadMail(full, plain(full.payload)));
+        } catch (error) {
+          if (!(error instanceof MailRequestError) || error.reason !== 'size_cap') throw error;
+          mails.push(threadMail(m, ''));
+        }
+      }
+      return mails;
     },
     /** The drafts to one person that lie in the mailbox now: to find again one that was made just before a stop. */
     async drafts(to: string, _parent: string): Promise<FoundDraft[]> {

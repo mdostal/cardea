@@ -19,6 +19,7 @@ import type { TextChannelLimits } from '../channels/text/limits.js';
 import type { ApprovedReply, HeldReplyDraft } from '../channels/text/runner.js';
 import type { AgentPeers } from '../contracts/agent-peers.js';
 import type { ConversationHost, LiveConversation } from '../contracts/channel.js';
+import type { MailFinder } from '../contracts/mail-finder.js';
 import type { HeldDraftContent } from '../contracts/send-approvals.js';
 import { noteInbound } from '../dispatch/service.js';
 import { type ConversationEventBus, emitSafely } from '../events/bus.js';
@@ -111,6 +112,8 @@ export interface ChannelInstance {
   toSelf?(subject: string, text: string): Promise<void>;
   /** The mail of this connection with one address (s46-gmail), for the check before sending. */
   searchMail?: MailSearch;
+  /** The whole mailbox of a mail connection, old mail included, for `mail.search` and `mail.thread` (PANT-5010). */
+  findMail?: MailFinder;
   /** The handlers of its public routes, when it serves any. */
   readonly routeHandlers?: unknown;
   /** Its connection to the platform, for an adapter that keeps one: `stopped` is one it gave up. */

@@ -285,6 +285,31 @@ function enforceOutputByteCap(envelope: UntrustedEnvelope, maxOutputBytes: numbe
 }
 
 /**
+ * Puts the marked fields of an envelope back into its `data` (PANT-5010): for a process that asked the running service
+ * for an operation over the operator API and returns the output as its own. Paths are those `buildUntrustedEnvelope`
+ * writes (`mails[0].from`); an entry that is not an `{ text }` object is left out.
+ */
+export function withUntrusted(data: unknown, untrusted: Readonly<Record<string, unknown>> | undefined): unknown {
+  if (untrusted === undefined) return data;
+  const root: { value: unknown } = { value: structuredClone(data) };
+  for (const [path, entry] of Object.entries(untrusted)) {
+    const text = (entry as { text?: unknown } | null)?.text;
+    if (typeof text !== 'string') continue;
+    const steps: (string | number)[] = ['value'];
+    for (const [, key, index] of path.matchAll(/([^.[\]]+)|\[(\d+)\]/g))
+      steps.push(index === undefined ? (key as string) : Number(index));
+    let at = root as unknown as Record<string | number, unknown>;
+    for (let i = 0; i < steps.length - 1; i++) {
+      const step = steps[i] as string | number;
+      if (at[step] === null || typeof at[step] !== 'object') at[step] = typeof steps[i + 1] === 'number' ? [] : {};
+      at = at[step] as Record<string | number, unknown>;
+    }
+    at[steps[steps.length - 1] as string | number] = text;
+  }
+  return root.value;
+}
+
+/**
  * Builds the API/MCP `{ data, untrusted }` envelope from a validated operation output.
  * Marked fields are removed from `data` and emitted only under `untrusted` as `{ text, source, truncated }`,
  * stripped and capped, with the per-operation output byte cap enforced.
