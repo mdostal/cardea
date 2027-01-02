@@ -26,6 +26,10 @@ export const macAgent = {
   bootstrap: (domain: string, agentFile: string): string[] => [TOOL, 'bootstrap', domain, agentFile],
   /** Starts an agent that is already loaded. */
   kickstart: (domain: string): string[] => [TOOL, 'kickstart', `${domain}/${LAUNCH_AGENT_LABEL}`],
-  /** What a person types to stop the agent by hand, for a hint. */
-  stopByHand: (): string => `${TOOL} bootout gui/$(id -u)/${LAUNCH_AGENT_LABEL}`,
+  /**
+   * What a person types to stop the agent by hand, for a hint. With the text of the agent's file it names the
+   * session the file says (see `domain`); without it, the screen session.
+   */
+  stopByHand: (agentFileText = ''): string =>
+    `${TOOL} bootout ${/<string>Background<\/string>/.test(agentFileText) ? 'user' : 'gui'}/$(id -u)/${LAUNCH_AGENT_LABEL}`,
 } as const;

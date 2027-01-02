@@ -184,6 +184,22 @@ function changed(a: readonly number[], b: readonly number[]): number {
   return count;
 }
 
+/** Pixels that differ clearly outside the quiet sign, the lower-left 140x70 of the 320x180 tile. */
+function changedOutsideSign(a: readonly number[], b: readonly number[]): number {
+  let count = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const x = (i / 4) % 320;
+    const y = Math.floor(i / 4 / 320);
+    if (x < 140 && y >= 110) continue;
+    const d =
+      Math.abs((a[i] ?? 0) - (b[i] ?? 0)) +
+      Math.abs((a[i + 1] ?? 0) - (b[i + 1] ?? 0)) +
+      Math.abs((a[i + 2] ?? 0) - (b[i + 2] ?? 0));
+    if (d > 60) count += 1;
+  }
+  return count;
+}
+
 async function until<T>(read: () => Promise<T> | T, ok: (value: T) => boolean, what: string, ms = 30_000): Promise<T> {
   const end = Date.now() + ms;
   for (;;) {
@@ -267,6 +283,8 @@ interface Scenario {
   install(root: string, home: HomePath): void;
   /** What every request to the speech provider carries. */
   voice: { model: string; voice: string; instructions?: string };
+  /** One still portrait for every state: only the quiet sign shows the state (PANT-4924). */
+  still?: boolean;
 }
 
 const SCENARIOS: Scenario[] = [
@@ -280,6 +298,7 @@ const SCENARIOS: Scenario[] = [
       expect(made.ok).toBe(true);
     },
     voice: OWN_VOICE,
+    still: true,
   },
   {
     title: "a maker's character with its own pictures and voice",
@@ -491,8 +510,19 @@ describe.skipIf(CHROMIUM === undefined)('PANT-2801 character on camera in a scri
         const listening = frames.get('listening') ?? [];
         const speaking = frames.get('speaking') ?? [];
         const thinking = frames.get('thinking') ?? [];
-        expect(changed(listening, speaking), 'listening and speaking look different').toBeGreaterThan(pixels * 0.01);
-        expect(changed(listening, thinking), 'listening and thinking look different').toBeGreaterThan(pixels * 0.01);
+        if (scenario.still) {
+          // A still portrait stays as it is (PANT-4924): the quiet sign says the state, and nothing else changes.
+          for (const [other, frame] of [
+            ['speaking', speaking],
+            ['thinking', thinking],
+          ] as const) {
+            expect(changed(listening, frame), `the sign tells listening from ${other}`).toBeGreaterThan(10);
+            expect(changedOutsideSign(listening, frame), `nothing but the sign changes for ${other}`).toBe(0);
+          }
+        } else {
+          expect(changed(listening, speaking), 'listening and speaking look different').toBeGreaterThan(pixels * 0.01);
+          expect(changed(listening, thinking), 'listening and thinking look different').toBeGreaterThan(pixels * 0.01);
+        }
         expect(CHARACTER_STATE_LABELS.listening).not.toBe(CHARACTER_STATE_LABELS.speaking);
 
         // Nothing outside the fake meeting was asked for.

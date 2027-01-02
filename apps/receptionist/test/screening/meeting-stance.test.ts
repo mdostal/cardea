@@ -56,7 +56,7 @@ describe('the policy of a meeting (PANT-2716)', () => {
   it('taking part: rules of its own, nothing of screening, messages or ending', () => {
     const policy = meetingScreeningPolicy(opening, 'meeting')(baseConfig());
     const text = policy.rules().text;
-    expect(MEETING_STANCE_RULES_SUFFIX).toBe('+meeting-stance/2');
+    expect(MEETING_STANCE_RULES_SUFFIX).toBe('+meeting-stance/3');
     expect(text.split('\n')[0]).toBe(`Rules version: ${RULES_VERSION}${MEETING_STANCE_RULES_SUFFIX}`);
     for (const line of [
       'taking part in a meeting',

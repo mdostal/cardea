@@ -1,0 +1,45 @@
+id: s34-tidy
+epic: cardea-s34-all-conversations
+title: "Tidy Conversations: mark a conversation Real, Test or Spam, and archive it, with nothing deleted"
+status: done
+ticket: PANT-4926
+complexity: medium
+methodology: bdd
+depends_on: [s34-conversations-page]
+description: |
+  Immediate hang-ups and test runs filled Conversations, and the only way out was the database. On a call's page the
+  operator marks a conversation Real, Test or Spam (pressing the current mark again clears it) and archives it.
+  Test and spam conversations leave All and have their own buttons; archived ones are only under Archived, and
+  "Put back in Conversations" undoes it. The mark and the archive live in a side table, `call_labels` (migration
+  0107), that follows the call when it is deleted or its person is forgotten. The same is `cardea calls label` and
+  `cardea calls archive`, and the operator API and MCP. Nothing is deleted: permanent deletion is PANT-4995.
+acceptance_criteria:
+- "Given a conversation marked Test or Spam, when Conversations lists All, then it is not there, and it is under Test or Spam."
+- "Given an archived conversation, then it is only under Archived, and Put back in Conversations returns it to its lists."
+- "Given a marked conversation, when its current mark is pressed again, then the mark is cleared."
+- "Given the lists, then each button counts what it would show."
+- "Given a call that is deleted or a person who is forgotten, then no row of call_labels is left for it."
+- "Given the service refuses a change, then the page says why."
+test_plan:
+- "apps/receptionist/test/calls-store/conversations.test.ts"
+- "apps/operator-ui/test/call-tidy.test.tsx and test/screens/calls.test.tsx"
+- "apps/receptionist/test/data-handling/forget-everywhere.test.ts"
+- "The full local check."
+context:
+  key_files:
+  - path: apps/receptionist/src/calls/labels.ts
+    purpose: "The mark and the archive of a call"
+  - path: apps/receptionist/src/operations/ops/calls-label.ts
+    purpose: "calls.label and calls.archive, for CLI, API and MCP"
+  - path: apps/operator-ui/src/records/Tidy.tsx
+    purpose: "Mark and Archive on a call's page"
+files_to_modify:
+- file: docs/operator-ui.md
+  change: "Marking and archiving a conversation"
+- file: docs/control-surfaces.md
+  change: "calls.label and calls.archive"
+proof:
+- "apps/receptionist/test/calls-store/conversations.test.ts"
+- "apps/operator-ui/test/call-tidy.test.tsx"
+- "apps/operator-ui/test/screens/calls.test.tsx"
+- "apps/receptionist/test/data-handling/forget-everywhere.test.ts"

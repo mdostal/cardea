@@ -71,6 +71,17 @@ const git = (...argv) => execFileSync('git', ['-C', root, ...argv], { maxBuffer:
 const pkg = JSON.parse(git('show', `${tag}:package.json`).toString('utf8'));
 if (pkg.version !== version) fail(`package.json at ${tag} says ${pkg.version}, not ${version}`);
 
+// The archive check (D262): the six gate rules over exactly the source files of this tag, with no allow
+// list. A tag with a hit is not signed. It reads the source; the compiled program packed below is not read.
+try {
+  execFileSync(process.execPath, [join(root, 'scripts/security-lint.mjs'), '--archive', tag], {
+    cwd: root,
+    stdio: ['ignore', 'inherit', 'inherit'],
+  });
+} catch {
+  fail(`the archive of ${tag} matches a gate rule (see above); it was not signed`);
+}
+
 const key = createPrivateKey(readFileSync(keyPath));
 if (key.asymmetricKeyType !== 'ed25519') fail('the key is not an Ed25519 private key');
 

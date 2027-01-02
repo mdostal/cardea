@@ -4,7 +4,7 @@
 // the receptionist's name and whom it answers for come from its configuration, and, in the purpose line, what
 // `about.ts` lets it say about this one meeting and the operator's department and purpose (PANT-3003).
 import { sameName } from '../../character/meeting-name.js';
-import { fillAnswersFor } from '../../store/answers-for.js';
+import { fillAnswersFor, SOMEBODY } from '../../store/answers-for.js';
 import type { MeetingAbout } from './about.js';
 import { noticeIn } from './opening-notice.js';
 import type { Stance } from './stance.js';
@@ -326,9 +326,15 @@ export const MEETING_ONLY_NOTES_LINE = 'I only take notes in this meeting.';
 /** Once in a meeting, to somebody with another name who tells it to be quiet: only the operator can. */
 export const meetingNotYoursLine = (answersFor: string): string => `Only ${answersFor} can do that.`;
 
-/** The answer to "are you a person?" while it only listens or is not spoken to (s48), whichever way it is asked. */
-export const meetingNotPersonLine = (receptionistName: string): string =>
-  `I am not a person. I am ${receptionistName}, an automated assistant.`;
+/**
+ * The answer to "are you a person?" while it only listens or is not spoken to (s48), whichever way it is asked:
+ * "I'm <name>, an AI assistant for <whom it answers for>" (PANT-4924).
+ */
+export function meetingNotPersonLine(receptionistName: string, answersFor: string): string {
+  if (answersFor === SOMEBODY) return `I'm not a person. I'm ${receptionistName}, an AI assistant.`;
+  if (sameName(receptionistName, answersFor)) return `I'm not a person. I'm an AI assistant for ${answersFor}.`;
+  return `I'm not a person. I'm ${receptionistName}, an AI assistant for ${answersFor}.`;
+}
 
 /** Asked which languages it speaks (s48-language-once): code says what is so, never the model. */
 export function meetingLanguagesAnswer(languages: readonly string[] | 'any'): string {

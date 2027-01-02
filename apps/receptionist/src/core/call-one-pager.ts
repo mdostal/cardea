@@ -17,7 +17,7 @@ import { enqueue } from '../contacts-outbox/store.js';
 import type { HeardKind } from '../contracts/index.js';
 import { ONE_PAGER_SOURCE, onePagerList, SELLER_ONE_PAGER_SOURCE } from '../dispatch/one-pager.js';
 import type { DispatchEngine } from '../dispatch/service.js';
-import { dispatchList, normaliseAddress } from '../dispatch/types.js';
+import { dispatchList, normaliseAddress, RECEPTIONIST_VIA } from '../dispatch/types.js';
 import { getHeldReply } from '../replies/store.js';
 import type { PartnerTurnState } from '../screening/partner-turn.js';
 import type { SellerTurnState } from '../screening/seller-turn.js';
@@ -54,7 +54,7 @@ export function emailFromNote(note: string | undefined): string | undefined {
 export const callOnePagerRef = (sessionId: string): string => `call:${refOf(sessionId)}`;
 
 /** Who submits the ask, in the dispatch record. */
-export const ONE_PAGER_VIA = 'receptionist';
+export const ONE_PAGER_VIA = RECEPTIONIST_VIA;
 
 /** Holds the email asking for the page: the one place both paths make it, after a decline and after hearing out. */
 export async function holdOnePager(

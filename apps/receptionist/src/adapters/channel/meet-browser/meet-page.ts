@@ -323,6 +323,14 @@ export function installVoice(camera?: MeetCameraBoot) {
             h,
           );
         };
+        // A still portrait fills the camera (PANT-4924): scaled to cover it, centred across, and cut more from
+        // the bottom than the top so the head stays in the picture.
+        const drawCover = (img: PageImage) => {
+          const scale = Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
+          const w = Math.round(img.naturalWidth * scale);
+          const h = Math.round(img.naturalHeight * scale);
+          ctx.drawImage(img, Math.round((canvas.width - w) / 2), Math.round((canvas.height - h) * 0.2), w, h);
+        };
         /** A still made for the live face's own frame; an older one, cut square, is shown as any other picture. */
         const framed = (img: PageImage | undefined): img is PageImage =>
           Boolean(
@@ -613,11 +621,14 @@ export function installVoice(camera?: MeetCameraBoot) {
             }
           }
 
-          const bounce = drewFace ? 0 : Math.round(level * 12);
           const bodyLayer = images.get('__layer_body__');
           // A still in the live face's own frame stands where the face stood, and wears its quiet sign.
           const standsIn = !drewFace && (!drawn(bodyLayer) || layersFailed) && inFrame;
-          if (level > 0.04 && !drewFace && !standsIn) {
+          // Only still portraits, no face to move (PANT-4924): the picture is drawn as it is, with no bounce, no
+          // painted mouth or blink and no rings or badge, and wears the quiet sign.
+          const stillOnly = !drewFace && !standsIn && (!drawn(bodyLayer) || layersFailed);
+          const bounce = drewFace || stillOnly ? 0 : Math.round(level * 12);
+          if (level > 0.04 && !drewFace && !standsIn && !stillOnly) {
             ctx.beginPath();
             ctx.strokeStyle = `rgba(255, 255, 255, ${(0.25 + level * 0.55).toFixed(2)})`;
             ctx.lineWidth = 6 + Math.round(level * 10);
@@ -718,38 +729,14 @@ export function installVoice(camera?: MeetCameraBoot) {
                 images.get('__layer_mouth_A__');
               if (mouthImg?.complete && mouthImg.naturalWidth > 0) drawCentered(mouthImg, bounce);
             }
+          } else if (drawn(sprite)) {
+            drawCover(sprite);
           } else {
-            if (sprite?.complete && sprite.naturalWidth > 0) {
-              drawCentered(sprite, bounce);
-            } else {
-              // 2D fallback silhouette when images have not decoded yet.
-              ctx.fillStyle = '#334155';
-              ctx.beginPath();
-              ctx.arc(canvas.width / 2, canvas.height / 2 - bounce, 180, 0, Math.PI * 2);
-              ctx.fill();
-            }
-
-            // Mouth openness driven by TTS audio loudness while speaking.
-            if (level > 0.04 && typeof ctx.ellipse === 'function') {
-              ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-              ctx.beginPath();
-              ctx.ellipse(
-                canvas.width / 2,
-                canvas.height / 2 + 120 - bounce,
-                28 + Math.round(level * 14),
-                6 + Math.round(level * 22),
-                0,
-                0,
-                Math.PI * 2,
-              );
-              ctx.fill();
-            }
-
-            // Periodic blink every ~4s (60 ticks at 15 fps) when not speaking.
-            if (!talking && tick % 60 >= 58) {
-              ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
-              ctx.fillRect(canvas.width / 2 - 70, canvas.height / 2 - 40, 140, 8);
-            }
+            // 2D fallback silhouette when images have not decoded yet.
+            ctx.fillStyle = '#334155';
+            ctx.beginPath();
+            ctx.arc(canvas.width / 2, canvas.height / 2, 180, 0, Math.PI * 2);
+            ctx.fill();
           }
 
           // The state, the same one the operator's live panel shows: a ring and a labelled badge, so a
@@ -757,7 +744,7 @@ export function installVoice(camera?: MeetCameraBoot) {
           // Each state also moves its own way, big enough to read on a small meeting tile (PANT-3309):
           // speaking swells and sends waves out with the voice itself, listening draws waves in, and
           // thinking turns a bright arc round the ring. A 3D face shows it itself and gets the quiet sign.
-          if (drewFace || standsIn) {
+          if (drewFace || standsIn || stillOnly) {
             quietSign(camera.cues?.[currentState as keyof NonNullable<MeetCameraConfig['cues']>]);
             return;
           }

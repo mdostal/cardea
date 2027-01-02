@@ -186,12 +186,16 @@ export const renderGreeting = (greeting: string, receptionistName: string, assis
     assistantName ?? (receptionistName === SOMEBODY ? NAMELESS_ASSISTANT : receptionistName),
   );
 
-/** What it says when somebody sincerely asks whether it is a person, unless the operator wrote their own (PANT-3621). */
+/**
+ * What it says when somebody sincerely asks whether it is a person, unless the operator wrote their own (PANT-3621):
+ * "I'm <name>, an AI assistant for <whom it answers for>", said that way and no other (PANT-4924).
+ */
 export const DEFAULT_PERSON_ANSWER =
-  "No, I'm not a person. I'm {name}, and I answer for {answers_for}. How can I help?";
-const NAMELESS_PERSON_ANSWER = "No, I'm not a person. I answer for {answers_for}. How can I help?";
+  "No, I'm not a person. I'm {name}, an AI assistant for {answers_for}. How can I help?";
+const NAMELESS_PERSON_ANSWER = "No, I'm not a person. I'm an AI assistant for {answers_for}. How can I help?";
 /** The same for a person who gave no name (PANT-4260). */
-const SOMEBODYS_PERSON_ANSWER = "No, I'm not a person. I'm {name}, and I take calls for somebody. How can I help?";
+const SOMEBODYS_PERSON_ANSWER =
+  "No, I'm not a person. I'm {name}, an AI assistant taking calls for somebody. How can I help?";
 
 /** That answer as it is said: the operator's own line, then the character's, then the default. */
 export function personAnswerOf(

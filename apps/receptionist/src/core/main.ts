@@ -47,7 +47,7 @@ import { plivoAgentDescriptor } from '../adapters/phone-agent/plivo/descriptor.j
 import { type PhoneAgentWire, retellDescriptor } from '../adapters/phone-agent/retell/descriptor.js';
 import { roomSoundClips } from '../adapters/room-sound/clips.js';
 import { createLocalSecretBackend } from '../adapters/secrets-local.js';
-import { googleListening, googleStt } from '../adapters/stt/google.js';
+import { googleListening, googleStt, THINKING_PAUSE_MS } from '../adapters/stt/google.js';
 import { googleSpeech } from '../adapters/tts/google.js';
 import { takesMedia } from '../adapters/voice-runtime/gemini-live/runtime.js';
 import { liveRuntimeKind } from '../adapters/voice-runtime/live-runtimes.js';
@@ -215,6 +215,7 @@ import { bookingNoticeFindings, createChannelsServices } from './channels-servic
 import { startComparisons } from './comparisons.js';
 import type { ConnectedChannelView } from './connected-channels.js';
 import { type ConnectedSide, channelAwareResolve, createConnectedSide } from './connected-side.js';
+import { contactCheckIn, contactCheckPerCall } from './contact-check.js';
 import { createContactLinksServices } from './contact-links.js';
 import { openContactsSink } from './contacts-sink.js';
 import { hasSomethingToExpire, openDataHandling, type RetentionSchedule, startRetention } from './data-handling.js';
@@ -697,6 +698,7 @@ export function instanceServices(
         const answer = await askService(home, 'dispatch.work', { slug }, SEND_ANSWER_MS);
         return answer?.ok === true;
       },
+      contactCheck: contactCheckPerCall((home) => mechanism.open(home)),
     },
     recordUiAudit,
     meetingDoctor: (home, slug) => meetingDoctor(home, slug, mechanism),
@@ -1189,6 +1191,7 @@ export async function startService(opts: StartServiceOptions): Promise<StartedSe
       : {
           // The running service holds the mail connections, so it prepares a dispatch's mail drafts (PANT-2939).
           dispatch: {
+            contactCheck: contactCheckIn(openedHome),
             async dial(slug, from, to, permit) {
               const row = await bindingStore?.getReceptionist(slug);
               const base = await readInstallSetting(home, PUBLIC_BASE_URL_KEY);
@@ -2158,7 +2161,8 @@ export function createAdapterMechanism(opts: AdapterMechanismOptions = {}): Adap
           (await origin.runtime.access.secretsFor(scope.id, googleLlm).get(LLM_KEY_SECRET));
         const row = await origin.runtime.access.receptionist(scope.id);
         if (!key || !row) throw new Error('Google listening unavailable');
-        return googleListening(key);
+        // People in a meeting think between sentences; the phone's short pause cut them off mid-thought (PANT-4924).
+        return googleListening(key, undefined, THINKING_PAUSE_MS);
       }
       // Only an explicit voice runtime selection delegates listening to the runtime.
       const runtime = made.get(scope)?.runtime;

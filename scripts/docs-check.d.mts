@@ -11,3 +11,4 @@ export declare function checkReadmeClaims(root?: string, ledger?: unknown): stri
 export declare function checkSitePageClaims(root?: string, ledger?: unknown): string[];
 export declare function headingAnchor(heading: string): string;
 export declare function checkLinks(root?: string, files?: string[]): string[];
+export declare function checkInstallAddresses(root?: string): string[];

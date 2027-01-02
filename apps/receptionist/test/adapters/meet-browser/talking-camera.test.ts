@@ -1,7 +1,7 @@
-// PANT-3309: on the meeting camera, talking follows the receptionist's voice, and listening and
-// thinking read apart on a small tile. Rendered by a real Chromium on a fake meeting page served for
-// meet.google.com (no Google page is loaded); frames are sampled at 320x180 from the track the page
-// gets from `getUserMedia`, as Meet would show them on a tile.
+// PANT-3309, revised by PANT-4924: on the meeting camera the state and the voice read on a small tile. With only
+// still pictures the picture stays still and the quiet sign shows them. Rendered by a real Chromium on a fake
+// meeting page served for meet.google.com (no Google page is loaded); frames are sampled at 320x180 from the track
+// the page gets from `getUserMedia`, as Meet would show them on a tile.
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -88,6 +88,22 @@ declare const window: {
 
 const PIXELS = 320 * 180;
 
+/** Pixels that differ outside the quiet sign, the lower-left 140x70 of the 320x180 tile. */
+function changedOutsideSign(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
+  let count = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const x = (i / 4) % 320;
+    const y = Math.floor(i / 4 / 320);
+    if (x < 140 && y >= 110) continue;
+    const d =
+      Math.abs((a[i] ?? 0) - (b[i] ?? 0)) +
+      Math.abs((a[i + 1] ?? 0) - (b[i + 1] ?? 0)) +
+      Math.abs((a[i + 2] ?? 0) - (b[i + 2] ?? 0));
+    if (d > 60) count += 1;
+  }
+  return count;
+}
+
 /** How many pixels differ clearly between two 320x180 frames. */
 function changed(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
   let count = 0;
@@ -123,7 +139,7 @@ const CAMERA: MeetCameraBoot = {
   displayName: 'Ember · Front desk',
 };
 
-describe.skipIf(CHROMIUM === undefined)('PANT-3309 the meeting camera shows talking, listening and thinking', () => {
+describe.skipIf(CHROMIUM === undefined)('PANT-3309 / PANT-4924 a still portrait on the meeting camera', () => {
   let browser: Browser;
   const contexts: BrowserContext[] = [];
   beforeAll(async () => {
@@ -173,50 +189,49 @@ describe.skipIf(CHROMIUM === undefined)('PANT-3309 the meeting camera shows talk
     return top;
   }
 
-  it('streamed realtime voice moves the picture, and silence in the speaking state does not', async () => {
+  // PANT-4924: with only still pictures there is no face to move. A bouncing picture with a painted mouth (which
+  // landed on the neck) and rings round it read as broken, so the picture stays as it is and the quiet sign in the
+  // lower left shows the state and the voice.
+  it('streamed realtime voice leaves a still portrait where it is: no bounce, no painted mouth, no rings', async () => {
     const page = await meeting();
     await setState(page, 'speaking');
     await pause(400);
     const silent = await sample(page);
-    const stillness = await most(page, silent);
 
-    // The realtime voice arrives as streamed PCM chunks, not one clip (the path that left the mouth shut).
+    // The realtime voice arrives as streamed PCM chunks, not one clip.
     await page.evaluate(
       async (chunks) => {
         for (const chunk of chunks) await window.cardeaVoice.pcm(chunk);
       },
       [voicePcm(0.5), voicePcm(0.5), voicePcm(0.5), voicePcm(0.5)],
     );
-    const talking = await most(page, silent, 8);
-    expect(talking, 'the voice changes the tile').toBeGreaterThan(Math.max(PIXELS * 0.02, stillness * 3));
+    let away = 0;
+    for (let i = 0; i < 8; i++) {
+      await pause(120);
+      const frame = await sample(page);
+      expect(changedOutsideSign(silent, frame), 'only the sign moves with the voice').toBe(0);
+      away = Math.max(away, changed(silent, frame));
+    }
+    expect(away, 'the picture itself does not move').toBeLessThan(PIXELS * 0.005);
 
-    // When the voice stops the picture settles back, even though the state still says speaking.
     await page.evaluate(() => window.cardeaVoice.stop());
     await pause(1200);
-    expect(changed(silent, await sample(page))).toBeLessThan(PIXELS * 0.01);
+    expect(changed(silent, await sample(page))).toBeLessThan(PIXELS * 0.002);
   }, 60_000);
 
-  it('the voice shows on the camera whatever the state, so an expression does not hide talking', async () => {
-    const page = await meeting();
-    await setState(page, 'pleased');
-    await pause(400);
-    const quiet = await sample(page);
-    await page.evaluate((chunk) => window.cardeaVoice.pcm(chunk), voicePcm(1.5));
-    expect(await most(page, quiet, 8)).toBeGreaterThan(PIXELS * 0.02);
-  }, 60_000);
-
-  it('listening and thinking each move, and read apart from each other on the tile', async () => {
+  it('listening and thinking read apart in the quiet sign, with nothing pulsing round the picture', async () => {
     const page = await meeting();
     await setState(page, 'listening');
     await pause(400);
     const listening = await sample(page);
-    expect(await most(page, listening), 'listening moves').toBeGreaterThan(PIXELS * 0.005);
+    expect(await most(page, listening), 'listening draws no ripples or breathing ring').toBe(0);
 
     await setState(page, 'thinking');
     await pause(400);
     const thinking = await sample(page);
-    expect(await most(page, thinking), 'thinking moves').toBeGreaterThan(PIXELS * 0.005);
+    expect(await most(page, thinking), 'thinking turns no arc').toBe(0);
 
-    expect(changed(listening, thinking), 'listening and thinking look different').toBeGreaterThan(PIXELS * 0.04);
+    expect(changed(listening, thinking), 'the sign says which').toBeGreaterThan(10);
+    expect(changedOutsideSign(listening, thinking), 'and nothing else changes').toBe(0);
   }, 60_000);
 });

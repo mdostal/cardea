@@ -30,6 +30,8 @@ export function callRow(n: number, outcome: CallOutcome, minutesAgo: number, sec
     number_withheld: null,
     line_id: null,
     missed: null,
+    label: null,
+    archived_at: null,
   };
 }
 

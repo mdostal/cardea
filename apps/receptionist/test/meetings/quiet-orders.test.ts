@@ -240,7 +240,7 @@ describe('while it is quiet, asked of it', () => {
     else behaviour.setQuiet({ kind: 'rest', by: 'page' });
     expect(await say('Robin, are you recording this?', GUEST)).toEqual([RECORDS]);
     expect(await say('Is the assistant recording us?', GUEST)).toEqual([RECORDS]);
-    expect(await say('Robin, are you a person?', GUEST)).toEqual([meetingNotPersonLine('Robin')]);
+    expect(await say('Robin, are you a person?', GUEST)).toEqual([meetingNotPersonLine('Robin', 'Example Studio')]);
     // Not asked of it, or no question.
     expect(await say('Are you recording this on your phone, Sam?', GUEST)).toEqual([]);
     expect(await say('Robin, please record our voices.', GUEST)).toEqual([]);
@@ -466,7 +466,7 @@ describe('review s48b behaviour fixes', () => {
 
   it('answers truth questions about what it is and whether it records in group, polite and quiet states', async () => {
     const recordingLine = meetingRecordingAnswer({ notes: true, audio: false }, 'Example Studio');
-    const personLine = meetingNotPersonLine('Robin');
+    const personLine = meetingNotPersonLine('Robin', 'Example Studio');
     for (const more of [{}, { polite: true, operatorExpected: () => true }]) {
       for (const [question, expected] of [
         ['Is the assistant recording us?', recordingLine],
