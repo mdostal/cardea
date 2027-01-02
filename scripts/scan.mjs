@@ -165,9 +165,14 @@ function content(path) {
   return bytes.toString('utf8');
 }
 
+// The scan does not read its own rule table: that file has to name, in plain text, what the rules look for.
+// It is the one file left out, here and nowhere else.
+const SELF = 'scripts/scan-rules.mjs';
+
 let found = 0;
 const out = [];
 for (const path of paths) {
+  if (path === SELF) continue;
   if (!fixtures.has(path)) {
     for (const rule of FILE_RULES) {
       if (rule.test(path)) {
