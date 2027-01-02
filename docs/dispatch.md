@@ -43,6 +43,17 @@ For email and LinkedIn, after approval each person is handled by the connection'
 
 A person is skipped, with a fixed reason, when they opted out, are marked as handled by another tool (`outreach mark`), already have an active conversation, or the receptionist may not respond. Each message is held as a waiting reply, so the existing **Waiting replies** screen, `replies list` and `replies approve` apply; the thread's owner is `cardea` and a person who answers is handled by the receptionist from then on.
 
+### The shared contact check (PANT-4920)
+
+With a `contact_check` adapter chosen (`contact_check.gigradar` asks GigRadar's `check_contact`), Cardea asks it about each email or LinkedIn person before their first message, and again when an approved first mail leaves:
+
+- `free`: the message goes on.
+- `hold`: the person waits until the date the check gave, or a day when it gave none. The wait reason says so.
+- `taken`: the person is skipped (`contact_taken`) and never written to.
+- No answer, an error or a slow answer: the message waits, and Cardea asks again after fifteen minutes. Silence is never read as free.
+
+A reply in a conversation that is already open, a follow-up, and a one-pager a caller asked for need no check. Calls are not checked: the check knows people by email, profile link or its own id, not by phone number. When somebody says no (`outcomes add … opted_out`) or asks to wait (`outcomes add … handover_notes --notes … --wait-until <day>`), Cardea tells the check with `hold_contact`, so no other sender writes to them either; the answer's `contact_check` field says whether it was kept. A wait also moves a follow-up to that day.
+
 An email draft exists only while the service runs (it holds the Gmail connection). A list submitted on the CLI with no service waits and is worked when the service next runs; `cardea dispatch work <slug>` works it now.
 
 ## Asking a partner for a one-pager (PANT-3326)
@@ -88,7 +99,7 @@ cardea dispatch show <slug> <dispatch>
 cardea dispatch cancel <slug> <dispatch>
 cardea dispatch work <slug>
 cardea outcomes list <slug> [--since <time>] [--after <cursor>] [--dispatch <id>] [--kind <kind>]
-cardea outcomes add <slug> <person> <kind> [--notes <text>]
+cardea outcomes add <slug> <person> <kind> [--notes <text>] [--wait-until <day>]
 cardea dispatch webhook show|set|clear <slug>
 cardea dispatch webhook secret <slug>        # terminal only, shows the secret once
 ```

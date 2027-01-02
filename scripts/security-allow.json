@@ -25,7 +25,7 @@
     {
       "path": "README.md",
       "rules": ["secret-store-name"],
-      "reason": "The install line as the short form, below the download, read, run form. Tells the operator where a protected value is kept.",
+      "reason": "The install as two lines: download the release file, then run it. Tells the operator where a protected value is kept.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
     },
@@ -137,7 +137,7 @@
     {
       "path": "apps/receptionist/src/adapters/channel/meet-browser/chrome.ts",
       "rules": ["browser-switch"],
-      "reason": "Starts Chrome on the receptionist's own profile with a private debugging pipe and no listening port, and lets the page use the microphone and camera without a prompt. This start mode is for tests only. Checks that the receptionist's own Chrome profile folder exists by the name of one file in it. The file is not opened.",
+      "reason": "Starts Chrome on the receptionist's own profile with a private debugging pipe and no listening port, and lets the page use the microphone and camera without a prompt. This start mode is for tests only. Counts the receptionist's own Chrome profile as started when its folder exists and is not empty; no file in it is named or opened.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
     },
@@ -831,6 +831,48 @@
       "path": "test/scripts/scrub.test.ts",
       "rules": ["privilege"],
       "reason": "Plants one sensitive line in a scratch repository to check that the commit hook refuses it until the file is listed.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "apps/receptionist/test/**",
+      "rules": ["gate-ai-instruction", "gate-credential-store", "gate-drop-service", "gate-persistence"],
+      "reason": "Tests and their fixtures hold these lines on purpose: text the program must refuse, find or write, and the lines of 0.1.2 the gate rules are proved against. The download archive leaves this folder out.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "packages/conversation/test/**",
+      "rules": ["gate-ai-instruction"],
+      "reason": "Tests and their fixtures hold these lines on purpose: text the program must refuse, find or write, and the lines of 0.1.2 the gate rules are proved against. The download archive leaves this folder out.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "test/**",
+      "rules": [
+        "gate-ai-instruction",
+        "gate-bare-ip",
+        "gate-credential-store",
+        "gate-download-run",
+        "gate-drop-service",
+        "gate-persistence"
+      ],
+      "reason": "Tests and their fixtures hold these lines on purpose: text the program must refuse, find or write, and the lines of 0.1.2 the gate rules are proved against. The download archive leaves this folder out.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": ".pHive/epics/**",
+      "rules": ["gate-ai-instruction", "gate-drop-service"],
+      "reason": "Planning records and research notes quote commands, addresses and hostile sample text while describing them. The download archive leaves this folder out.",
+      "reviewed": "2027-01-01",
+      "expires": "2027-12-31"
+    },
+    {
+      "path": "docs/research/**",
+      "rules": ["gate-ai-instruction", "gate-persistence"],
+      "reason": "Planning records and research notes quote commands, addresses and hostile sample text while describing them. The download archive leaves this folder out.",
       "reviewed": "2027-01-01",
       "expires": "2027-12-31"
     }

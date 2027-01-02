@@ -109,6 +109,13 @@ export function registerCommands(program: Command): void {
       { name: 'person', field: 'person', description: 'the person id, from cardea dispatch show' },
       { name: 'kind', field: 'kind', description: 'booked, opted_out, flagged_scam or handover_notes' },
     ],
-    options: [{ flags: '--notes <text>', field: 'notes', description: 'notes for a warm handover' }],
+    options: [
+      { flags: '--notes <text>', field: 'notes', description: 'notes for a warm handover' },
+      {
+        flags: '--wait-until <day>',
+        field: 'wait_until',
+        description: 'with handover_notes: they asked to wait until this day (YYYY-MM-DD)',
+      },
+    ],
   });
 }

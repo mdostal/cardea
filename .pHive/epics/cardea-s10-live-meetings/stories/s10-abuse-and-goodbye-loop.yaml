@@ -1,0 +1,25 @@
+id: s10-abuse-and-goodbye-loop
+epic: cardea-s10-live-meetings
+title: Ask before leaving over abuse, and break a goodbye loop
+status: done
+ticket: PANT-4925
+depends_on:
+- s10-meeting-goodbye
+description: |
+  From a live Meet test (2026-12-31). Captions mishear accents, so the first
+  turn that sounds abusive gets a question, not an exit; a second abusive turn,
+  or a yes to the question, and it says it ends the call and leaves. A goodbye
+  said again right after its own goodbye is called out warmly, and at the third
+  in a row it says it hangs up and leaves, so two receptionists cannot trade
+  goodbyes for the whole meeting. Both exits leave with the existing
+  `asked_to_leave` end reason. Not proven live.
+acceptance_criteria:
+- The first abusive turn gets "did I hear that right?" and no model reply; the call goes on after a clarification or normal talk, and the warning clears after two clean turns.
+- A second abusive turn, or a plain yes right after the question, says the exit line and ends the session cleanly.
+- A word that only sounds abusive inside a longer word, or a misheard phrase such as "vacuum salesman", is not taken as abuse.
+- The first goodbye is answered normally, the second in a row gets the warm callout, and the third says it hangs up and ends the session cleanly.
+- Anything new said between goodbyes resets the count and the call goes on.
+- A bare "Bye!" is not held as a sentence fragment, so it counts toward the loop.
+proof:
+- apps/receptionist/test/meetings/abuse.test.ts
+- apps/receptionist/test/meetings/behaviour.loops.test.ts

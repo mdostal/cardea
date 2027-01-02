@@ -793,6 +793,8 @@ export interface DispatchServices {
   mail?: import('../dispatch/drivers.js').MailComposer;
   /** Asks the running service of this home to work the receptionist's dispatches now; false: none runs. */
   nudge?(home: HomePath, slug: Slug): Promise<boolean>;
+  /** Opens the receptionist's chosen contact check (PANT-4920); throws when that adapter cannot be had. */
+  contactCheck?: import('../dispatch/open.js').DispatchEnvironment['contactCheck'];
   /** The network call of the webhook: a test passes a fake. */
   fetch?: typeof fetch;
   /** The clock, for a test. */

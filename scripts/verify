@@ -95,10 +95,10 @@ step security-lint
 npm run security:lint
 
 # The archive check (scripts/security-lint.mjs --archive): the six gate rules over exactly the files
-# `git archive` exports, which is what a person downloads, with no allow list. For now it reports and does
-# not judge (D262): it judges once the deployment layer has left the archive.
+# `git archive` exports, which is what a person downloads, with no allow list. A hit fails this step (D262,
+# D267). `npm run security:archive -- --report` prints the counts without judging.
 step security-archive
-npm run security:archive -- --report
+npm run security:archive
 
 step docs-check
 npm run docs-check

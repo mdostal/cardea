@@ -46,7 +46,7 @@ it.each(['final', 'close', 'refuse'])('Google listening with a real loopback soc
         setup: {
           model: 'models/gemini-3.5-transcribe-live',
           inputAudioTranscription: { customVocabulary: [] },
-          realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 200 } },
+          realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 400 } },
         },
       });
       const audio = JSON.parse(frames[1] ?? '').realtimeInput.audio;

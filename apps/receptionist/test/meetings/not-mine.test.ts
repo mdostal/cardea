@@ -90,8 +90,8 @@ describe('one guest and no operator', () => {
 describe('always answered, also in a group', () => {
   it('whether it is a person', async () => {
     const home = await withOthers(3);
-    expect(await home.say('Wait, are you a real person?', GUEST)).toEqual([meetingNotPersonLine(NAME)]);
-    expect(await home.say('Is the assistant a bot?', OTHER)).toEqual([meetingNotPersonLine(NAME)]);
+    expect(await home.say('Wait, are you a real person?', GUEST)).toEqual([meetingNotPersonLine(NAME, NAME)]);
+    expect(await home.say('Is the assistant a bot?', OTHER)).toEqual([meetingNotPersonLine(NAME, NAME)]);
     expect(await home.say('Is that a person?', OTHER)).toEqual([]);
     expect(await home.say('Dana, are you a real person?', GUEST)).toEqual([]);
     expect(home.modelRequests()).toHaveLength(0);

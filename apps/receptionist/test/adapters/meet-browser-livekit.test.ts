@@ -379,8 +379,9 @@ it('waits for a guest and discloses notes before attaching the LiveKit worker', 
     expect(browser.spoken).toEqual([]);
     expect(browser.attached).toEqual([]);
     browser.arrive();
-    // This room counts the guest without naming them, so the runner first waits a moment for a name.
-    for (let i = 0; i < 8; i++) {
+    // This room counts the guest without naming them, so the runner first waits a moment for a name, and the first
+    // guest into an empty room is given a moment to arrive (PANT-4924).
+    for (let i = 0; i < 30 && browser.spoken.length === 0; i++) {
       browser.clock.elapse(200);
       await settle();
     }

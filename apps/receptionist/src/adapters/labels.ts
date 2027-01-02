@@ -214,6 +214,14 @@ export const ADAPTER_LABELS: Readonly<Record<string, OptionWords>> = Object.free
     label: 'GigRadar',
     about: 'Asks GigRadar for a suggested rating per booker. It moves the rating by at most your cap.',
   },
+  'contact_check.none': {
+    label: 'No shared contact check',
+    about: 'Writes first messages without asking anybody else.',
+  },
+  'contact_check.gigradar': {
+    label: 'GigRadar',
+    about: 'Asks GigRadar before every first message. Hold waits, taken is never written to, no answer waits.',
+  },
   'lookup.homepage': {
     label: 'Company homepage',
     about: 'On your press, quotes the homepage of a company named in a meeting. Only the site name leaves Cardea.',
@@ -354,6 +362,7 @@ export const CONNECTION_LABELS: Readonly<Record<string, ConnectionWords>> = Obje
     about: 'Another company answers a number for you, and Cardea keeps the call, the message and the follow-up.',
   },
   crm: { label: 'CRM', about: 'Suggests how much a booking is likely worth, from a pipeline you keep.' },
+  contact_check: { label: 'Contact check', about: 'Asks one shared check before a first message to somebody.' },
   outreach_check: { label: 'Known sellers', about: 'Tells it who has written to you before.' },
   send_approvals: { label: 'Send approvals', about: 'Where you approve what it sends in your name.' },
   storage: { label: 'Backups', about: 'Where recordings and backups are kept.' },

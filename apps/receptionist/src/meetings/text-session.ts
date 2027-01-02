@@ -33,6 +33,10 @@ import { asksToLeave } from './behaviour/leave-phrase.js';
 import { type GatedTextMedia, LineRefused, type LineRight } from './voice-gate.js';
 import {
   asksToStart,
+  COMING_WAIT_MS,
+  EXPECTING_PAUSE_MS,
+  EXPECTING_SETTLE_MS,
+  EXPECTING_SILENCE_LINE,
   expectsOthers,
   isFillerOnly,
   isShortNegativeToExpecting,
@@ -195,8 +199,59 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   /** The speech model was let go: what the captions bring are the turns now, also when it speaks again. */
   let captioned = false;
   let finished: Promise<CallOutcome> | undefined;
-  /** True right after the opening asked "Are we expecting anyone else?", until the first real turn arrives. */
-  let expectingAnswer = false;
+  /**
+   * After the opening asked whether anyone else is coming (PANT-4924): `asked` until the first real answer or
+   * `EXPECTING_PAUSE_MS` of quiet, `coming` while it waits for somebody they said is on the way.
+   */
+  let expecting: 'asked' | 'coming' | undefined;
+  /** How many guests were there when it asked; one more is the person they waited for. */
+  let askedWith = 0;
+  let expectingTimer: unknown;
+
+  function stopExpecting(): void {
+    expecting = undefined;
+    if (expectingTimer !== undefined) timers.clearInterval(expectingTimer);
+    expectingTimer = undefined;
+  }
+
+  /** `fire` runs once, after `ms`, unless the wait ended first. */
+  function expectFor(ms: number, fire: () => void): void {
+    if (expectingTimer !== undefined) timers.clearInterval(expectingTimer);
+    const handle = timers.setInterval(() => {
+      timers.clearInterval(handle);
+      if (expectingTimer !== handle) return;
+      expectingTimer = undefined;
+      // Something heard and not yet handled is the answer.
+      if (queue.length || stopper.signal.aborted) return;
+      fire();
+    }, ms);
+    expectingTimer = handle;
+  }
+
+  /** The wait is over without an answer that asked for anything: the purpose is asked, after `before` when given. */
+  function askPurpose(before?: string): void {
+    stopExpecting();
+    if (!deps.welcome || deps.onlyListens?.() === true || deps.welcome.asks?.() === false) return;
+    const ask = purposeLine(deps.welcome.lines().purpose);
+    if (before !== undefined) void say(before, { whole: true, kept: true }).catch(unlessRefused);
+    if (ask) void say(ask, { whole: true, kept: true }).catch(unlessRefused);
+  }
+
+  /** Somebody new came in while it waited: they missed what is kept, so they are told before the purpose is asked. */
+  function arrivedMeanwhile(): void {
+    if (expecting === undefined || !deps.welcome || (deps.welcome.guests() ?? 0) <= askedWith) return;
+    stopExpecting();
+    if (deps.onlyListens?.() === true || deps.welcome.asks?.() === false) return;
+    const { notice, purpose } = deps.welcome.lines();
+    const line = `${notice} ${purposeLine(purpose)}`.trim();
+    if (line) void say(line, { whole: true, right: 'required', kept: true }).catch(unlessRefused);
+  }
+  stopper.signal.addEventListener('abort', stopExpecting, { once: true });
+  /**
+   * Words heard before the welcome says anything, while the first guest is given time to arrive (PANT-4924): they
+   * are the guest's own opening, kept and taken as turns once the welcome is over.
+   */
+  let early: { text: string; utterance: MeetingUtterance }[] | undefined;
 
   const kick = () => {
     const resolve = wake;
@@ -251,6 +306,10 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   media.onUtterance((utterance) => {
     if (stopper.signal.aborted || utterance.kind === 'chat') return;
     const text = utterance.text.trim();
+    if (early && deaf && text.length > 0 && deps.hearCommand?.(text, utterance.speaker) !== true) {
+      early.push({ text, utterance });
+      return;
+    }
     if (text.length === 0 || (deps.hearCommand?.(text, utterance.speaker) !== true && deaf)) return;
     deps.onSpeech?.(current.sessionId, 'caller');
     current.noteActivity?.();
@@ -334,6 +393,18 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
   /** Says the opening line, then takes turns until the conversation is decided or the session stops. */
   async function converse(): Promise<void> {
     const held = current;
+    const duplexed = () =>
+      held.realtime !== undefined &&
+      deps.duplex !== undefined &&
+      media.pcm !== undefined &&
+      deps.onlyListens?.() !== true;
+    // Listening starts before the welcome, so an answer to it is heard and not only read from the captions (PANT-4924).
+    let listening = false;
+    if (deps.welcome && held === conversation && media.listen && !duplexed()) {
+      media.listen(interruptible, (metric) => deps.onAudio?.(metric));
+      listening = true;
+    }
+    if (deps.welcome && held === conversation && !duplexed()) early = [];
     try {
       if (deps.welcome && held === conversation) {
         const ready = await welcomeRoom(
@@ -343,9 +414,14 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
           media,
           held,
           contact,
-          (line, right) => say(line, { whole: true, right, kept: true }),
+          (line, right) => {
+            // Once it speaks, words are the room's answer or talk over the welcome, as before.
+            if (early?.length === 0) early = undefined;
+            return say(line, { whole: true, right, kept: true });
+          },
           () => {
-            expectingAnswer = true;
+            expecting = 'asked';
+            askedWith = deps.welcome?.guests() ?? 0;
           },
         );
         if (!ready) {
@@ -361,15 +437,23 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
     } finally {
       deaf = false;
     }
+    const kept = early ?? [];
+    early = undefined;
     if (!stopper.signal.aborted && held === conversation) {
-      if (held.realtime && deps.duplex && media.pcm && deps.onlyListens?.() !== true) {
+      if (duplexed()) {
+        // The speech model hears the answer itself.
+        stopExpecting();
         captioned = false;
         await link(held, () => stopper.abort());
       } else {
         captioned = true;
-        media.listen?.(interruptible, (metric) => deps.onAudio?.(metric));
+        if (!listening) media.listen?.(interruptible, (metric) => deps.onAudio?.(metric));
+        // The question has been played; the room gets its time to answer once the last of it has reached them.
+        if (expecting === 'asked')
+          expectFor(EXPECTING_SETTLE_MS + EXPECTING_PAUSE_MS, () => askPurpose(EXPECTING_SILENCE_LINE));
+        for (const { text, utterance } of kept) take(text, utterance);
       }
-    }
+    } else stopExpecting();
     const timer = timers.setInterval(() => {
       if (captioned && held === conversation && deps.duplex && media.pcm && deps.speaksAgain?.() === true) {
         deps.onRelink?.();
@@ -381,6 +465,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         // Linked again it is worth less than the meeting: when that fails the captions go on.
         void link(held, () => (held.outcome() === undefined ? back() : stopper.abort())).catch(back);
       }
+      arrivedMeanwhile();
       held.tick();
       if (held.outcome() !== undefined) kick();
     }, deps.tickMs ?? TEXT_SESSION_TICK_MS);
@@ -405,20 +490,24 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
         continue;
       }
 
-      if (expectingAnswer && current === conversation && deps.welcome) {
+      if (expecting !== undefined && current === conversation && deps.welcome) {
         const listens = deps.onlyListens?.() === true || deps.welcome.asks?.() === false;
         const isControl =
           deps.hearCommand?.(heard.text, heard.speaker) === true ||
           detectStopRequest(heard.text) ||
           asksToLeave(heard.text, { receptionistName: deps.welcome.name, group: true });
         if (listens || isControl) {
-          expectingAnswer = false;
+          stopExpecting();
         } else {
           if (isFillerOnly(heard.text)) continue;
           const right = deps.answerRight?.(heard.text, heard.speaker);
           // An answer to the welcome is no turn, but it was said after the room was told: it is kept (PANT-4927).
           if (expectsOthers(heard.text)) {
             current.lastWords?.(heard.text);
+            if (expecting === 'asked') {
+              expecting = 'coming';
+              expectFor(COMING_WAIT_MS, () => askPurpose());
+            }
             await say("Got it, take your time. Just let me know whenever you're ready to get started.", {
               whole: true,
               right,
@@ -426,7 +515,7 @@ export function startTextSession(deps: TextSessionDeps): TextSession {
             }).catch(unlessRefused);
             continue;
           }
-          expectingAnswer = false;
+          stopExpecting();
           if (asksToStart(heard.text, deps.welcome.name) || isShortNegativeToExpecting(heard.text, deps.welcome.name)) {
             current.lastWords?.(heard.text);
             const ask = purposeLine(deps.welcome.lines().purpose);

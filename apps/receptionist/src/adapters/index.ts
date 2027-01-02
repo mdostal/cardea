@@ -28,6 +28,8 @@ import { slackChannelDescriptor } from './channel/slack/descriptor.js';
 import { telegramChannelDescriptor } from './channel/telegram/descriptor.js';
 import { characterFlayrDescriptor } from './character/flayr.js';
 import { characterLocalDescriptor } from './character/local.js';
+import { contactCheckGigRadar } from './contact-check/gigradar.js';
+import { contactCheckNone } from './contact-check/none.js';
 import { contactsSinkGigRadar } from './contacts-sink/gigradar.js';
 import { contactsSinkNone } from './contacts-sink/none.js';
 import { contactsSinkRolodex } from './contacts-sink/rolodex.js';
@@ -212,6 +214,8 @@ export const ADAPTERS: readonly AdapterDescriptor<string>[] = Object.freeze([
   contactsSinkGigRadar,
   crmNone,
   crmGigRadar,
+  contactCheckNone,
+  contactCheckGigRadar,
   lookupHomepage,
   lookupNone,
   ovhDescriptor,
