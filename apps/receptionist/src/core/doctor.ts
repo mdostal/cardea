@@ -20,6 +20,7 @@ import {
   type DoctorFinding,
   type SecretBackend,
 } from '@cardea/conversation';
+import { readPortunusConfig } from '../adapters/secrets-portunus.js';
 import { checkStorageFolderPath } from '../adapters/storage/folder.js';
 import {
   checkResticRepository,
@@ -895,6 +896,32 @@ const seatsCheck: Check = async ({ home, probes }) => {
   return [{ level: 'ok', message }];
 };
 
+/**
+ * Where adapter keys are read from (PANT-5009). Silent for the local secrets file; a note when the home holds a
+ * Portunus config; a `fail` when that file is there but cannot be used, since the service would not start.
+ */
+const secretsCheck: Check = ({ home, probes }) => {
+  if (statOrUndefined(home)?.isDirectory() !== true) return [];
+  try {
+    const config = readPortunusConfig(home, { access: probes?.access ?? defaultAccessHost() });
+    if (config === undefined) return [];
+    return [
+      {
+        level: 'note',
+        message: `Adapter keys: read from Portunus (secrets.portunus) as install ${config.install}; the operator token stays in the local secrets file.`,
+      },
+    ];
+  } catch (error) {
+    return [
+      {
+        level: 'fail',
+        message: `Adapter keys: ${String(redact(text(error)))}`,
+        fix: 'Correct secrets-portunus.json in the home or move it aside; docs/secrets-portunus.md lists its fields.',
+      },
+    ];
+  }
+};
+
 /** Every instance check, in report order; `name` is what a throwing check is reported under. */
 const CHECKS: readonly { name: string; run: Check }[] = [
   { name: 'Node version', run: nodeCheck },
@@ -905,6 +932,7 @@ const CHECKS: readonly { name: string; run: Check }[] = [
   { name: 'voice ports', run: voicePortsCheck },
   { name: 'public base URL', run: publicBaseUrlCheck },
   { name: 'storage', run: storageCheck },
+  { name: 'secrets backend', run: secretsCheck },
   { name: 'meeting seats', run: seatsCheck },
   { name: 'registry', run: registryCheck },
   { name: 'shared page', run: (ctx) => doorDoctorFindings(ctx.env) },
