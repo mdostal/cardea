@@ -41,7 +41,7 @@
 // rules cannot be listed, and a listed line that is no longer in its file fails the run.
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -222,7 +222,11 @@ export function apartListed(path, text, findings, listed, used = new Set()) {
   return { found, listed: named };
 }
 
-const LISTED_FILE = new URL('security-listed.json', import.meta.url);
+/** The listed lines beside this file. Without the file no line is listed, so every match is a hit. */
+function listedLines() {
+  const file = new URL('security-listed.json', import.meta.url);
+  return existsSync(file) ? readListedLines(readFileSync(file, 'utf8')) : { lines: [], problems: [] };
+}
 
 const isText = (buffer) => !buffer.subarray(0, 8000).includes(0);
 
@@ -333,7 +337,7 @@ function archiveCheck({ root, commit, report }) {
     what = `git archive of ${id.slice(0, 12)}`;
   }
   try {
-    const list = readListedLines(readFileSync(LISTED_FILE, 'utf8'));
+    const list = listedLines();
     for (const problem of list.problems) process.stderr.write(`security-lint --archive: ${problem}\n`);
     if (list.problems.length > 0) return 1;
     const { found, listed, unused, files } = gateFindingsUnder(top, list.lines);
@@ -438,8 +442,7 @@ function main() {
   const { entries, problems } = readAllowList(allowText, today);
 
   // A fixture tree read with --root has no listed lines of its own.
-  const list =
-    options.root === undefined ? readListedLines(readFileSync(LISTED_FILE, 'utf8')) : { lines: [], problems: [] };
+  const list = options.root === undefined ? listedLines() : { lines: [], problems: [] };
   problems.push(...list.problems);
   const files = new Map();
   for (const path of paths) {
