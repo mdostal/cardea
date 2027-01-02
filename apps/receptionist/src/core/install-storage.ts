@@ -11,7 +11,7 @@ import {
   INSTALL_SCOPE,
   type SecretBackend,
 } from '@cardea/conversation';
-import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import { openSecretBackend } from '../adapters/secret-backend.js';
 import { storageFolder } from '../adapters/storage/folder.js';
 import { storageLocal } from '../adapters/storage/local.js';
 import { storageRestic } from '../adapters/storage/restic.js';
@@ -58,7 +58,7 @@ export function installStorageSecrets(
     scopeId: INSTALL_SCOPE,
     adapterId: adapter.id,
     specs: adapter.secrets,
-    backend: backend ?? createLocalSecretBackend({ home, env }),
+    backend: backend ?? openSecretBackend({ home, env }),
   });
 }
 

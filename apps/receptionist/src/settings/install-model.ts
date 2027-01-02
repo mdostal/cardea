@@ -1,7 +1,7 @@
 // Writes the model of the whole install: the choice in the install settings, its key in the `_install` secrets.
 // A settings write, so it lives here and not with the setup chat, which only reads the choice.
 import { INSTALL_SCOPE, secretKey } from '@cardea/conversation';
-import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import { openSecretBackend } from '../adapters/secret-backend.js';
 import type { HomePath } from '../home/resolve.js';
 import { type InstallModel, SETUP_MODEL_KEY } from '../setup-chat/model.js';
 import { openSystemStore } from '../store/system-store.js';
@@ -16,7 +16,7 @@ export async function saveInstallModel(
   secrets: ReadonlyMap<string, string>,
   surface: 'cli' | 'api' = 'cli',
 ): Promise<void> {
-  const backend = createLocalSecretBackend({ home, env: {} });
+  const backend = openSecretBackend({ home, env: {} });
   for (const [name, value] of secrets) await backend.write(secretKey(INSTALL_SCOPE, choice.adapter, name), value);
   const store = await openSystemStore(home);
   try {

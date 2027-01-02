@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { INSTALL_SCOPE, type SecretBackend, secretKey } from '@cardea/conversation';
 import { FLAYR, FLAYR_KEY } from '../adapters/character/flayr.js';
 import { DEFAULT_FLAYR_BASE_URL } from '../adapters/character/flayr-http.js';
-import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import { openSecretBackend } from '../adapters/secret-backend.js';
 import type { HomePath } from '../home/resolve.js';
 import { installFlayrBaseUrl } from '../settings/install.js';
 import { INSTANCE_DB, openSystemStore } from '../store/system-store.js';
@@ -15,7 +15,7 @@ import { receptionistSlugs } from './library.js';
 /** Where the install's Flayr key is stored. */
 export const FLAYR_INSTALL_KEY = secretKey(INSTALL_SCOPE, FLAYR, FLAYR_KEY);
 
-const backendOf = (home: HomePath): SecretBackend => createLocalSecretBackend({ home, env: {} });
+const backendOf = (home: HomePath): SecretBackend => openSecretBackend({ home, env: {} });
 
 /**
  * Moves a key stored for a receptionist before S20 to the install, once: the first receptionist (by

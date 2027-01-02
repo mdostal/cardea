@@ -5,7 +5,7 @@
 import { INSTALL_SCOPE, Secret, type SecretBackend, secretKey } from '@cardea/conversation';
 import { z } from 'zod';
 import { CalendarReadError } from '../../../contracts/calendar.js';
-import { createLocalSecretBackend } from '../../secrets-local.js';
+import { openSecretBackend } from '../../secret-backend.js';
 import { fetchIcsFeed } from '../ics-feed/index.js';
 import { GOOGLE_CALENDAR_LIST_URL, isCalendarId, isClientId } from './settings.js';
 import { createAccessTokens, type GoogleLimits, parseAnswer } from './tokens.js';
@@ -21,7 +21,7 @@ const KEYS = {
   account: secretKey(INSTALL_SCOPE, GOOGLE_INSTALL, 'ACCOUNT'),
 } as const;
 
-const backendOf = (home: string): SecretBackend => createLocalSecretBackend({ home, env: {} });
+const backendOf = (home: string): SecretBackend => openSecretBackend({ home, env: {} });
 
 /** What the install holds, without a secret: whether the client is given, whether it is granted, and to whom. */
 export interface InstallGoogle {

@@ -51,7 +51,7 @@ import {
   renewMeetClient,
   storeMeetRight,
 } from '../../adapters/meeting-transcript/google-meet/index.js';
-import { createLocalSecretBackend } from '../../adapters/secrets-local.js';
+import { openSecretBackend } from '../../adapters/secret-backend.js';
 import { BOOKING_CAPABILITY } from '../../capabilities.js';
 import { BookingError } from '../../contracts/booking.js';
 import { CALENDAR_GRANT_FIELD, CalendarReadError } from '../../contracts/calendar.js';
@@ -195,7 +195,7 @@ export function registerGoogleRoute(app: FastifyInstance, deps: GoogleRouteDeps)
   const limits = (): GoogleLimits => (deps.fetch === undefined ? {} : { fetchImpl: deps.fetch });
   const approvalOf = (callerId: string) => `google-install-${callerId}`;
   const meetApprovalOf = (callerId: string) => `google-meet-${callerId}`;
-  const backend = () => createLocalSecretBackend({ home, env: {} });
+  const backend = () => openSecretBackend({ home, env: {} });
   // The person at the signed-in browser confirms this, as an approval there does (D110).
   const by: ChangeBy = { actor: 'operator', via: 'cli', confirmedVia: 'prompt' };
 

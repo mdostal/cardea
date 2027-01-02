@@ -37,3 +37,5 @@ stories:
   title: The registered name of a caller's number, when somebody turns it on
 - id: s28-phone-agent
   title: A voice agent another company runs answers the phone, starting with Retell
+- id: s28-secrets-portunus
+  title: Adapter keys read from the install's own Portunus, when the server sets it up

@@ -133,6 +133,33 @@ describe('meeting seats (PANT-2888)', () => {
   });
 });
 
+describe('secrets backend (PANT-5009)', () => {
+  function portunusHome(config: string): HomePath {
+    const home = scratchHome('portunus');
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    const path = join(home, 'secrets-portunus.json');
+    writeFileSync(path, config, { mode: 0o600 });
+    chmodSync(path, 0o600);
+    return home;
+  }
+
+  it('says nothing about keys when they come from the local secrets file', async () => {
+    const home = scratchHome('local-keys');
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    expect((await doctor(home)).filter((f) => f.message.startsWith('Adapter keys'))).toEqual([]);
+  });
+
+  it('notes that keys come from Portunus, and for which install', async () => {
+    const home = portunusHome(JSON.stringify({ version: 1, install: 'example', home: '/var/lib/portunus/example' }));
+    finding(await doctor(home), 'note', /^Adapter keys: read from Portunus \(secrets\.portunus\) as install example/);
+  });
+
+  it('fails a Portunus config it cannot use, naming the fix', async () => {
+    const home = portunusHome('{"version": 1, "install": "example"');
+    finding(await doctor(home), 'fail', /^Adapter keys: .*not valid JSON/);
+  });
+});
+
 describe('runDoctor', () => {
   it('finds no fail or warn on a fresh instance with a free port', async () => {
     const findings = await doctor(await initialisedHome());

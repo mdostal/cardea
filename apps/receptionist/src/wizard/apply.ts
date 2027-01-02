@@ -42,7 +42,7 @@ import {
 import { BOOKING_GOOGLE_ACCOUNT_FIELD, BOOKING_GOOGLE_ID } from '../adapters/booking/google/index.js';
 import { createFlayrAdapter, FLAYR, FLAYR_KEY, FLAYR_PICK } from '../adapters/character/flayr.js';
 import { CHARACTER_LOCAL_ID } from '../adapters/character/local.js';
-import { createLocalSecretBackend } from '../adapters/secrets-local.js';
+import { openSecretBackend } from '../adapters/secret-backend.js';
 import { ANSWERS_BLOCK, answerRulesOf, changedAnswerRules } from '../answers/rules.js';
 import type { Assistant } from '../assistants/model.js';
 import { ROLE_WAYS } from '../assistants/role-ways.js';
@@ -841,7 +841,7 @@ export async function applyWizard(ctx: ApplyContext, given: WizardApplyInput): P
   const parts = [main, ...extras];
   const allSecrets = parts.flatMap((part) => part.planned.secrets);
   // Only `secrets.env` is read and written here: a value in the environment is not this run's to keep or undo.
-  const backend = createLocalSecretBackend({ home, env: {} });
+  const backend = openSecretBackend({ home, env: {} });
 
   /** No value this run handles ever leaves in a reason, whatever message an error carries. */
   const scrub = (message: string): string => {
