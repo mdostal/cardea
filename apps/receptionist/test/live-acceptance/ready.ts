@@ -22,7 +22,7 @@ export interface WizardFound {
   receptionist?: WizardReceptionist;
   /** Which of the keys the run uses the home's secrets hold. */
   keys: { plivoAuthId: boolean; plivoAuthToken: boolean; deepgram: boolean };
-  /** A public address can be had: cloudflared is on PATH, or CARDEA_LIVE_PUBLIC_URL is set. */
+  /** A public address is named: CARDEA_LIVE_PUBLIC_URL with CARDEA_LIVE_PROXY_PORT. */
   publicAddress: boolean;
   /** Programs of this machine the run needs and did not find (the container server's podman and ssh). */
   missingTools: string[];
@@ -91,7 +91,7 @@ export function refusal(found: WizardFound): string[] {
   }
   if (!found.publicAddress) {
     missing.push(
-      '  - a public address for the run: cloudflared on PATH, or CARDEA_LIVE_PUBLIC_URL and CARDEA_LIVE_PROXY_PORT',
+      '  - a public address for the run: CARDEA_LIVE_PUBLIC_URL, an https address that reaches CARDEA_LIVE_PROXY_PORT on this machine',
     );
   }
   for (const tool of found.missingTools) {

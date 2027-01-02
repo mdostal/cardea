@@ -7,8 +7,9 @@ import { describe, expect, it } from 'vitest';
 import type { HomePath } from '../../src/home/resolve.js';
 import { PUBLIC_PING_BODY } from '../../src/http/public.js';
 import { tailscaleProvider } from '../../src/operator-address/tailscale.js';
-import { createPublicAddress, LINK_NAME_UNKNOWN } from '../../src/public-address/service.js';
+import { createPublicAddress } from '../../src/public-address/service.js';
 import { checkReachable } from '../../src/tunnel/check.js';
+import { LINK_REMOVED } from '../../src/tunnel/port.js';
 import { tailscaleFunnelProvider } from '../../src/tunnel/tailscale-funnel.js';
 import { testHomeRoot } from '../support/test-home.js';
 
@@ -106,6 +107,7 @@ describe('the fixed free address of an install', () => {
     return { world, service };
   }
   const HOME = '/unused' as HomePath;
+  // What an install of a version before 0.1.3 holds when it used the changing link (D264).
   const FREE = { 'tunnel.provider': 'cloudflared', public_base_url: 'https://old.example' };
 
   it('is approved once, goes on at each check, and takes the calls only once it answers', async () => {
@@ -145,19 +147,12 @@ describe('the fixed free address of an install', () => {
     expect(world.stored).toMatchObject({ 'tunnel.provider': 'own_url', public_base_url: 'https://calls.example.org' });
   });
 
-  it('says plainly that the name of the free link is not known, and offers the fixed one', async () => {
+  it('D264: an install still set to the changing link reads that it is gone and which two addresses there are', async () => {
     const { world, service } = install('ask', { ...FREE });
-    expect(await service.show(HOME)).toMatchObject({ state: 'quick_tunnel', lines: [LINK_NAME_UNKNOWN] });
+    const view = await service.show(HOME);
+    expect(view).toMatchObject({ state: 'link_removed', url: null, lines: [LINK_REMOVED] });
+    // Whether the old address still answers changes nothing: Cardea opens that link no more.
     world.up = true;
-    expect((await service.show(HOME)).lines.join(' ')).not.toContain('not known');
+    expect(await service.show(HOME)).toMatchObject({ state: 'link_removed', lines: [LINK_REMOVED] });
   });
-});
-
-it('tells a name that is not in DNS from an address that is silent', async () => {
-  const failing = (code: string) => async () => {
-    throw new TypeError('fetch failed', { cause: { code } });
-  };
-  expect(await checkReachable('https://gone.example', failing('ENOTFOUND'))).toMatchObject({ unknownName: true });
-  // No network here at all is not the name's fault.
-  expect(await checkReachable('https://gone.example', failing('EAI_AGAIN'))).not.toHaveProperty('unknownName');
 });

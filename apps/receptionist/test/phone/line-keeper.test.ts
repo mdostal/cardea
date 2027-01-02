@@ -2,9 +2,14 @@
 // stopped answering, and the numbers say what is wrong until it is repaired. Then the same through the running
 // service, on the fake carrier.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createLineKeeper, type LineKeeperDeps, NO_WAY_IN, WAY_IN_SILENT } from '../../src/phone/line-keeper.js';
+import {
+  createLineKeeper,
+  type LineKeeperDeps,
+  NAME_UNKNOWN,
+  NO_WAY_IN,
+  WAY_IN_SILENT,
+} from '../../src/phone/line-keeper.js';
 import { lines } from '../../src/phone/lines.js';
-import { LINK_NAME_UNKNOWN } from '../../src/public-address/service.js';
 import { TunnelError } from '../../src/tunnel/port.js';
 import { TEST_PUBLIC_URL } from '../support/fake-carrier.js';
 import { freePorts } from '../support/fake-livekit.js';
@@ -16,7 +21,7 @@ const SECOND = 'https://second.example.test';
 
 /** A keeper over a fake way in; `state` is what the world does next. */
 function rig(over: Partial<LineKeeperDeps> = {}) {
-  const tunnel = fakeProvider('cloudflared', [FIRST, SECOND, 'https://third.example.test']);
+  const tunnel = fakeProvider('tailscale', [FIRST, SECOND, 'https://third.example.test']);
   const state = { opens: true, up: true, ours: true, calls: 0, binds: true, now: 0, address: '' };
   const did: string[] = [];
   const keeper = createLineKeeper({
@@ -57,10 +62,10 @@ function rig(over: Partial<LineKeeperDeps> = {}) {
 }
 
 describe('keeping the phone line up', () => {
-  it('says that the name of the free link is not known, and offers the fixed address (PANT-4118)', async () => {
+  it('says that the name of the fixed free address is not known on the internet yet (PANT-4118)', async () => {
     const { keeper, pass } = rig({ answers: async () => 'unknown_name' });
     await keeper.start();
-    expect(await pass(3)).toEqual([LINK_NAME_UNKNOWN]);
+    expect(await pass(3)).toEqual([NAME_UNKNOWN]);
   });
 
   it('puts the link of the fixed address on the numbers while it waits for a person (PANT-4118)', async () => {
@@ -144,7 +149,7 @@ describe('keeping the phone line up', () => {
   });
 
   it('stops a way in that is still opening, and does nothing after that', async () => {
-    const tunnel = fakeProvider('cloudflared', [FIRST]);
+    const tunnel = fakeProvider('tailscale', [FIRST]);
     let letGo: () => void = () => undefined;
     const { keeper, did, pass } = rig({
       open: async (signal) => {

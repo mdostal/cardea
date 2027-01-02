@@ -176,7 +176,7 @@ function packed(answers, dir, model, calendar) {
       'numbers.twilio.country': 'US',
       'numbers.twilio.area_code': '415',
       'channel.phone-twilio.same_account_as_number': true,
-      'public_address.provider': 'cloudflared',
+      'public_address.provider': 'tailscale',
       ...(choice === 'search_and_buy' ? { 'phone.buy': 'first_match' } : {}),
       ...(choice === 'use_existing' ? { 'phone.number': answers['phone.number'] } : {}),
     });

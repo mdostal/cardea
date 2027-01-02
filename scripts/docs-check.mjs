@@ -37,7 +37,7 @@ export const CASES = [
     file: 'docs/first-receptionist.md',
     section: 'Known limits',
     required: [
-      'quick-tunnel address changes on every start',
+      'Calls need an address that stays the same',
       'trial account limits',
       'transcript-only voice',
       'simulated local forward',

@@ -2,7 +2,7 @@
 // browser (`wizard.next`, which the operator UI draws) and at the terminal (the line prompter). The ids
 // stay the answers, and stay available on request. Findings f06, f09, f11, f27 and f35 of the persona
 // simulation (docs/research/persona-sim.md): fourteen of thirty simulated operators stopped at options
-// shown as `cloudflared`, `llm.google` or `memory.mcp`, and at network terms around them.
+// shown as `own_url`, `llm.google` or `memory.mcp`, and at network terms around them.
 import { PassThrough } from 'node:stream';
 import type { Answers } from '@cardea/conversation';
 import { describe, expect, it } from 'vitest';
@@ -123,7 +123,7 @@ function visibleText(step: PlanStep): { where: string; text: string }[] {
 }
 
 /** An id-shaped choice: one with a dot, an underscore or a dash, or a tool's own name. */
-const idShaped = (value: string) => /[._-]/.test(value) || ['cloudflared', 'systemd', 'podman'].includes(value);
+const idShaped = (value: string) => /[._-]/.test(value) || ['tailscale', 'systemd', 'podman'].includes(value);
 
 /** The network and tool terms the personas stopped at (f06, f11, f12). */
 const TERMS = /\b(cloudflared|systemd|podman|wss|stdio|MCP|reverse proxy|quick tunnel)\b|\(https|https and/;
@@ -236,12 +236,12 @@ describe('PANT-2740: the terminal shows labels, and the ids on "?"', () => {
 
   it('a choice is listed by number and label, and no question carries its key (PANT-2741)', async () => {
     const { prompter, screen } = piped(['']);
-    expect(await prompter.ask(provider, () => undefined)).toBe('cloudflared');
+    expect(await prompter.ask(provider, () => undefined)).toBe('tailscale');
     expect(screen.text).toContain('How the phone company reaches this machine\n');
-    expect(screen.text).toContain('  1. A free temporary link (recommended): Through Cloudflare.');
-    expect(screen.text).toContain('  2. A free fixed address: Through Tailscale.');
+    expect(screen.text).toContain('  1. A free fixed address (recommended): Through Tailscale.');
+    expect(screen.text).toContain('  2. Your own web address: An address of yours');
     expect(screen.text).toContain('Type a number, or ? for the technical names [1]: ');
-    expect(screen.text).not.toMatch(/cloudflared|own_url|public_address/);
+    expect(screen.text).not.toMatch(/tailscale\b|own_url|public_address/);
 
     const slug = piped(['example-desk']);
     await slug.prompter.ask(
@@ -252,19 +252,19 @@ describe('PANT-2740: the terminal shows labels, and the ids on "?"', () => {
   });
 
   it('"?" lists the technical names, and a number, a label or an id is taken', async () => {
-    const { prompter, screen } = piped(['?', '3', 'your own web address', 'cloudflared', 'nine']);
+    const { prompter, screen } = piped(['?', '2', 'your own web address', 'tailscale', 'nine']);
     expect(await prompter.ask(provider, () => undefined)).toBe('own_url');
-    expect(screen.text).toContain('  1. cloudflared\n  2. tailscale\n  3. own_url\n');
+    expect(screen.text).toContain('  1. tailscale\n  2. own_url\n');
     expect(await prompter.ask(provider, () => undefined)).toBe('own_url');
-    expect(await prompter.ask(provider, () => undefined)).toBe('cloudflared');
+    expect(await prompter.ask(provider, () => undefined)).toBe('tailscale');
     await expect(prompter.ask(provider, () => undefined)).rejects.toThrow();
-    expect(screen.text).toContain('Choose one of the numbers 1 to 3.');
+    expect(screen.text).toContain('Choose one of the numbers 1 to 2.');
   });
 
   it('answers are matched by label without regard to case or the recommended mark', () => {
     const options = provider.options ?? [];
-    expect(answerFor(options, 'A free temporary link')).toBe('cloudflared');
-    expect(answerFor(options, 'A FREE TEMPORARY LINK (RECOMMENDED)')).toBe('cloudflared');
-    expect(answerFor(options, '4')).toBeUndefined();
+    expect(answerFor(options, 'A free fixed address')).toBe('tailscale');
+    expect(answerFor(options, 'A FREE FIXED ADDRESS (RECOMMENDED)')).toBe('tailscale');
+    expect(answerFor(options, '3')).toBeUndefined();
   });
 });

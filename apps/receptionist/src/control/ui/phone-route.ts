@@ -37,6 +37,7 @@ import type { ChangeBy, OperationServices, PhoneLineServices } from '../../opera
 import { byNumber, importLines, LINE_LABEL_MAX, lines } from '../../phone/lines.js';
 import { receptionistSettings } from '../../settings/service.js';
 import type { Slug } from '../../store/slug.js';
+import { REMOVED_PROVIDER } from '../../tunnel/port.js';
 import { checkFailureLines, checkGuide } from '../../wizard/guide.js';
 import { adapterChoiceKey, adapterFieldKey } from '../../wizard/plan.js';
 import { type KeyField, keyFieldsOf } from '../../wizard/secret-fields.js';
@@ -465,11 +466,13 @@ export function registerPhoneRoute(app: FastifyInstance, deps: PhoneRouteDeps): 
     }
     const before = (await phone.asked(home, slug))?.intent;
     const tunnel = await services.tunnelStatus?.(home);
+    // What a version before 0.1.3 stored for the changing link is not carried on (D264).
+    const kept = (before?.publicAddress.provider as string | undefined) === REMOVED_PROVIDER ? undefined : before;
     const publicAddress: PhoneIntent['publicAddress'] =
-      before?.publicAddress ??
+      kept?.publicAddress ??
       (tunnel?.provider === 'own_url' && tunnel.publicBaseUrl !== undefined
         ? { provider: 'own_url', url: tunnel.publicBaseUrl }
-        : { provider: tunnel?.provider === 'tailscale' ? 'tailscale' : 'cloudflared' });
+        : { provider: 'tailscale' });
     const outcome = await phone.finish(home, slug, by, {
       number: { choice, e164: number, buy: 'named', country: where },
       publicAddress,

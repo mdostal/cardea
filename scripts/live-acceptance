@@ -38,7 +38,6 @@ if (( spend )); then
   missing=()
   for tool in podman ssh ssh-keygen; do command -v "$tool" >/dev/null || missing+=("$tool"); done
   export CARDEA_LIVE_MISSING_TOOLS="${missing[*]}"
-  if command -v "${CARDEA_LIVE_CLOUDFLARED:-cloudflared}" >/dev/null; then export CARDEA_LIVE_HAS_CLOUDFLARED=1; fi
   refusal="$(mktemp "${TMPDIR:-/tmp}/cardea-live-refusal.XXXXXX")"
   trap 'rm -f "$refusal"' EXIT
   export CARDEA_LIVE_SPEND=1 CARDEA_LIVE_REFUSAL="$refusal"

@@ -112,7 +112,7 @@ function answersFile(dir: string, modelUrl: string, calcomKey?: string, extra: R
     'numbers.twilio.area_code': '415',
     'channel.phone-twilio.same_account_as_number': true,
     'phone.buy': 'first_match',
-    'public_address.provider': 'cloudflared',
+    'public_address.provider': 'tailscale',
     ...(calcomKey
       ? {
           'adapters.calendar': 'calendar.calcom',

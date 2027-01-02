@@ -22,6 +22,7 @@ import { offerNow } from '../phone/look.js';
 import { TUNNEL_PROVIDER_KEY } from '../phone/start-hook.js';
 import { PUBLIC_BASE_URL_KEY } from '../phone/stored.js';
 import type { RouteBindings } from '../public/binding.js';
+import { LINK_REMOVED, REMOVED_PROVIDER } from '../tunnel/port.js';
 import type { PlanField } from './plan.js';
 import { WizardCancelled, type WizardPrompter } from './runner.js';
 import { PHONE_NUMBER_KEY, type PhoneIntent } from './steps/phone.js';
@@ -106,14 +107,15 @@ async function findOrBuy(
 export async function runPhoneEffects(deps: PhoneEffectDeps, intent: PhoneIntent): Promise<PhoneEffectResult> {
   const lines: string[] = [];
   try {
+    // A phone setup stored by a version before 0.1.3 may still name the changing link (D264): nothing is written for it.
+    if ((intent.publicAddress.provider as string) === REMOVED_PROVIDER)
+      return { ok: false, lines, reason: LINK_REMOVED };
     await deps.install.set(TUNNEL_PROVIDER_KEY, intent.publicAddress.provider);
     if (intent.publicAddress.provider === 'own_url' && intent.publicAddress.url !== undefined) {
       await deps.install.set(PUBLIC_BASE_URL_KEY, intent.publicAddress.url);
       lines.push('public address: your own https address is stored.');
-    } else if (intent.publicAddress.provider === 'tailscale') {
-      lines.push('public address: a free fixed address through Tailscale, published by cardea start.');
     } else {
-      lines.push('public address: a quick tunnel, started by cardea start; its address is new on every start.');
+      lines.push('public address: a free fixed address through Tailscale, published by cardea start.');
     }
 
     if (intent.number.choice === 'skip') {

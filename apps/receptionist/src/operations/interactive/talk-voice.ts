@@ -26,7 +26,7 @@ import { parseSlug, type Slug } from '../../store/slug.js';
 import { openSystemStore } from '../../store/system-store.js';
 import { ensureBinary } from '../../tunnel/binary.js';
 import type { Fetcher } from '../../tunnel/check.js';
-import type { CloudflaredPins } from '../../tunnel/pins.js';
+import type { ToolPins } from '../../tunnel/pins.js';
 import { checkIntake, intakeBanner, TALK_LIMITS, TalkError, talkModelFromEnv } from './talk.js';
 
 export interface TalkVoiceOptions {
@@ -59,7 +59,7 @@ export interface TalkVoiceIo {
 export interface VoiceServerSeams {
   platform?: NodeJS.Platform;
   arch?: string;
-  pins?: CloudflaredPins;
+  pins?: ToolPins;
   fetcher?: Fetcher;
   signal?: AbortSignal;
   write?(line: string): void;
