@@ -53,6 +53,8 @@ function fail(message) {
   process.exit(2);
 }
 
+const ALL_RULE_NAMES = [...RULE_NAMES, ...GATE_RULE_NAMES];
+
 const git = (args, options = {}) => execFileSync('git', args, { maxBuffer: 256 * 1024 * 1024, ...options });
 
 /** A path pattern as a regular expression: ** is any depth, * stays inside one folder. */
@@ -111,7 +113,7 @@ export function readAllowList(text, today) {
       continue;
     }
     for (const rule of entry.rules) {
-      if (!RULE_NAMES.includes(rule)) bad(`unknown rule ${rule}`);
+      if (!ALL_RULE_NAMES.includes(rule)) bad(`unknown rule ${rule}`);
       if (seen.has(`${entry.path}\n${rule}`)) bad(`${rule} is listed twice for this path`);
       seen.add(`${entry.path}\n${rule}`);
     }
@@ -164,6 +166,38 @@ export function judge(files, entries, { whole = true } = {}) {
 }
 
 const isText = (buffer) => !buffer.subarray(0, 8000).includes(0);
+
+/** The paths `git archive HEAD` exports from the repository at `top`: what a download holds. */
+function archivedPaths(top) {
+  try {
+    const tar = git(['archive', '--format=tar', 'HEAD'], { cwd: top, stdio: ['ignore', 'pipe', 'ignore'] });
+    return execFileSync('tar', ['-t'], { input: tar, maxBuffer: 256 * 1024 * 1024 })
+      .toString('utf8')
+      .split('\n')
+      .filter((path) => path !== '' && !path.endsWith('/'));
+  } catch {
+    // A repository with no commit yet has no archive.
+    return [];
+  }
+}
+
+/**
+ * Problems for allow entries that list a gate rule and match a path of the download archive. A gate rule may
+ * be allowed only where the archive leaves the file out (tests, fixtures, planning records, tooling).
+ */
+export function gateEntriesInArchive(entries, archived) {
+  const problems = [];
+  for (const entry of entries) {
+    const gate = entry.rules.filter((rule) => GATE_RULE_NAMES.includes(rule));
+    if (gate.length === 0) continue;
+    const inside = archived.find((path) => entry.matcher.test(path));
+    if (inside !== undefined)
+      problems.push(
+        `allow entry ${entry.at} (${entry.path}): lists ${gate.join(', ')} but matches ${inside}, which is in the download archive; a gate rule can be allowed only for files the archive leaves out`,
+      );
+  }
+  return problems;
+}
 
 /** Every file under `top`, as sorted paths with forward slashes. `skip` names folders that are not entered. */
 function filesUnder(top, skip = []) {
@@ -334,14 +368,19 @@ function main() {
       continue; // A tracked file that is gone from the working copy, or a submodule.
     }
     if (buffer.length > MAX_BYTES || !isText(buffer)) continue;
-    files.set(path, findingsOf(buffer.toString('utf8')));
+    const text = buffer.toString('utf8');
+    // The six gate rules run here too, with the allow list: tests, fixtures and planning records hold such
+    // lines on purpose. The archive check (--archive) runs them over what people download, with no list.
+    files.set(path, [...findingsOf(text), ...gateFindingsOf(text)]);
   }
   const { refused, stale } = judge(files, entries, { whole: !options.staged });
+  // No entry may list a gate rule for a file people download: there the archive check decides, with no list.
+  if (options.root === undefined) problems.push(...gateEntriesInArchive(entries, archivedPaths(top)));
 
   if (options.report) {
     const top1 = (path) => (path.includes('/') ? path.split('/')[0] : '(top level)');
     const rows = new Map(
-      RULE_NAMES.map((rule) => [rule, { lines: 0, files: new Set(), refusedLines: 0, refusedFiles: new Set() }]),
+      ALL_RULE_NAMES.map((rule) => [rule, { lines: 0, files: new Set(), refusedLines: 0, refusedFiles: new Set() }]),
     );
     const folders = new Map();
     const refusedKey = new Set(refused.map((one) => `${one.path}\n${one.line}\n${one.rule}`));
